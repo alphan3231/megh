@@ -6,10 +6,20 @@
   <div class="card">
     <div class="card-header"><h3>Sign in</h3></div>
     <div class="card-body">
-      <p class="muted">No password here: GitHub tells this app who you are.</p>
+      <p class="muted">No password here: the provider you pick tells this app who you are.</p>
       @if (providers.includes('github'))
         <a href="/auth/github" class="btn btn-dark btn-block btn-lg">
           <svg class="icon"><use href="#i-github"/></svg> Continue with GitHub
+        </a>
+      @endif
+      @if (providers.includes('google'))
+        <a href="/auth/google" class="btn btn-dark btn-block btn-lg">
+          <svg class="icon"><use href="#i-google"/></svg> Continue with Google
+        </a>
+      @endif
+      @if (providers.includes('microsoft'))
+        <a href="/auth/microsoft" class="btn btn-dark btn-block btn-lg">
+          <svg class="icon"><use href="#i-microsoft"/></svg> Continue with Microsoft
         </a>
       @endif
     </div>
