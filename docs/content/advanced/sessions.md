@@ -140,6 +140,12 @@ logout(@Session() session: MeghSession) {
 }
 ```
 
+`useSession()` also parses `application/x-www-form-urlencoded` bodies, what a
+plain `<form method="post">` sends, so the login form fills `@Body()` and a
+logout button needs nothing extra. The hidden `_token` and `_method` fields are
+dropped. If your app registers its own parser for that type, such as
+`@fastify/formbody`, yours is used instead.
+
 Always call `regenerate()` on login. Without it, someone who planted a session
 ID in the victim's browser before login (session fixation) would share the
 logged-in session.
