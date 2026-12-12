@@ -57,7 +57,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
   {
     text: 'Frontend',
     items: [
-      { text: 'Views (Vista)', link: '/advanced/views' },
+      { text: 'Megh Template', link: '/advanced/views' },
       { text: 'Vite', link: '/advanced/vite' },
       { text: 'Inertia.js', link: '/advanced/inertia' },
       {

@@ -15,7 +15,7 @@ before your handler executes, so it checks roles, scopes or claims on the user.
 for example, whether the current user owns a post or administers a team.
 
 A gate is defined once and works everywhere: controllers, services,
-[Vista views](/advanced/views), and background workers.
+[Megh Template views](/advanced/views), and background workers.
 
 ## Defining gates
 
@@ -124,12 +124,12 @@ export class PostsController {
 
 ::: warning Async gates in sync calls
 Calling `gate.allows()`, `gate.denies()`, `gate.authorize()`, or `@can` on an
-`async` gate throws an error because synchronous checks (and Vista views)
+`async` gate throws an error because synchronous checks (and Megh Template views)
 cannot await a Promise. Use `allowsAsync()` / `authorizeAsync()` in controllers
 and services, or pre-load the required data before rendering a view.
 :::
 
-## In Vista views
+## In Megh Template views
 
 Use `@can` and `@cannot` in `.megh.html` templates to show or hide UI elements
 for the current request's user:

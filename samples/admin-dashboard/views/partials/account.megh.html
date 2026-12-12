@@ -1,0 +1,21 @@
+{{-- The header's account menu: who is signed in, their roles, profile and sign out. --}}
+@auth
+  <div class="m-dropdown" data-dropdown>
+    <button class="m-header-box" type="button" aria-haspopup="menu" aria-expanded="false">
+      <span class="m-avatar">{{ initials(auth.user.name) }}</span>
+      <span class="m-hide-mobile"><span class="m-line-1">Hello, {{ auth.user.name.split(' ')[0] }}</span><span class="m-line-2">Account <svg class="m-icon"><use href="#i-chevron-down"/></svg></span></span>
+    </button>
+    <div class="m-dropdown-menu is-right" role="menu">
+      <p class="m-menu-label">{{ auth.user.email }}</p>
+      <div class="m-row m-flex-wrap m-gap-1 m-px-2 m-mb-1">
+        @foreach(auth.user.roles as role)<span class="m-badge m-badge-brand">{{ role.name }}</span>@endforeach
+      </div>
+      <hr>
+      <a href="/profile" role="menuitem"><svg class="m-icon"><use href="#i-user"/></svg> Your profile</a>
+      <hr>
+      <form method="post" action="/logout">
+        <button type="submit" class="is-danger" role="menuitem"><svg class="m-icon"><use href="#i-log-out"/></svg> Sign out</button>
+      </form>
+    </div>
+  </div>
+@endauth

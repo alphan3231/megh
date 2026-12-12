@@ -23,17 +23,18 @@ app.useMeghORM();
 app.useViews({ root: path.join(process.cwd(), "views") });
 shareViewHelpers(app);
 
-// The logo, theme CSS and the theme toggle script, at /static/*.
+// The logo and the Megh UI kit's CSS and JS, at /static/*.
 app.useStaticFiles({
   root: path.join(process.cwd(), "public"),
   prefix: "/static/",
 });
 
-// Lets HTML forms send PUT and DELETE with @method('PUT'), and parses form bodies.
+// Lets HTML forms send PUT and DELETE with @method('PUT').
 app.useMethodOverride();
 
 // Cookie sessions (signed with SESSION_SECRET). Guests who hit a protected
-// page are sent to /login, then back to that page after logging in.
+// page are sent to /login, then back to that page after logging in. Also
+// parses the urlencoded bodies plain <form method="post"> sends.
 app.useSession({ loginPath: "/login", maxAge: "8h" });
 
 // Who is logged in (from the session), and what they may do.

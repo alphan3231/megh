@@ -408,7 +408,7 @@ npx megh make:view pages.about     # or pages/about
 npx megh m:v pages.about
 ```
 
-Writes `views/pages/about.megh.html` (a [Vista](/advanced/views) template),
+Writes `views/pages/about.megh.html` (a [Megh Template](/advanced/views) file),
 which you render with `Results.View('pages.about', data)`. Views live in
 `views/` at the project root, not under `src/`, and no unit test is written. When
 `views/layouts/app.megh.html` exists (as in a `new --mvc` project) the page

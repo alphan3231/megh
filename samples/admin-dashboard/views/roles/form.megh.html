@@ -11,67 +11,60 @@
     const isSuper = role && role.slug === superRole;
   @endjs
 
-  <nav class="breadcrumb" aria-label="breadcrumbs">
-    <ul>
-      <li><a href="/roles">Roles</a></li>
-      <li class="is-active"><a aria-current="page">{{ role ? role.name : 'New role' }}</a></li>
-    </ul>
-  </nav>
+  <nav class="m-breadcrumb m-mb-1"><a href="/roles">Roles</a><span class="m-sep">/</span><span class="m-current">{{ role ? role.name : 'New role' }}</span></nav>
+  <div class="m-page-header">
+    <h1 class="m-page-title">{{ role ? 'Edit role' : 'New role' }}</h1>
+  </div>
 
-  <div class="box" style="max-width: 860px">
-    <h1 class="page-title mb-4">{{ role ? 'Edit role' : 'New role' }}</h1>
+  <form class="m-card m-card-body m-stack" style="max-width: 900px" method="post" action="{{ role ? '/roles/' + role.id : '/roles' }}">
+    @if(role)
+      @method('PUT')
+    @endif
 
-    <form method="post" action="{{ role ? '/roles/' + role.id : '/roles' }}">
-      @if(role)
-        @method('PUT')
-      @endif
-
+    <div class="m-field-row">
       <x-field name="name" label="Name" icon="tag"
         :value="form.old('name', role?.name)" :error="form.error('name')" />
       <x-field name="slug" label="Slug" icon="code" placeholder="e.g. support"
         help="Lowercase, e.g. support. Prefer checking permissions in code over role slugs."
         :value="form.old('slug', role?.slug)" :error="form.error('slug')" />
+    </div>
 
-      <div class="field">
-        <label class="label" for="description">Description</label>
-        <div class="control">
-          <textarea class="textarea {{ form.invalid('description') }}" id="description" name="description" rows="3">{{ form.old('description', role?.description ?? '') }}</textarea>
-        </div>
-        @if(form.error('description'))<p class="help is-danger">{{ form.error('description') }}</p>@endif
-      </div>
+    <div class="m-field">
+      <label class="m-label" for="description">Description</label>
+      <textarea class="m-textarea {{ form.invalid('description') }}" id="description" name="description" rows="3">{{ form.old('description', role?.description ?? '') }}</textarea>
+      @if(form.error('description'))<span class="m-help is-danger">{{ form.error('description') }}</span>@endif
+    </div>
 
-      <div class="field">
-        <label class="label">Permissions</label>
-        @if(isSuper)
-          <div class="notification is-success mb-3">Administrators have every permission, including ones added later.</div>
-        @endif
-        @if(permissions.length === 0)
-          <p class="muted">No permissions yet. <a href="/permissions/create">Add one</a>.</p>
-        @endif
-        <div class="permission-grid">
-          @foreach(groupPermissions(permissions) as entry)
-            <div class="permission-group">
-              <p class="permission-group-title">{{ entry[0] }}</p>
+    <fieldset class="m-field m-fieldset">
+      <legend class="m-label">Permissions</legend>
+      @if(isSuper)
+        <div class="m-alert m-alert-success"><svg class="m-icon"><use href="#i-shield"/></svg><div>Administrators have every permission, including ones added later.</div></div>
+      @endif
+      @if(permissions.length === 0)
+        <p class="m-muted m-m-0">No permissions yet. <a href="/permissions/create">Add one</a>.</p>
+      @endif
+      <div class="m-grid m-grid-auto">
+        @foreach(groupPermissions(permissions) as entry)
+          <div class="m-card m-card-body m-stack">
+            <p class="m-card-eyebrow m-m-0">{{ entry[0] }}</p>
+            <div class="m-check-list">
               @foreach(entry[1] as permission)
-                <label class="checkbox permission-option">
+                <label class="m-check">
                   <input type="checkbox" name="permissions" value="{{ permission.id }}"
                     @if(isSuper || ticked.includes(permission.id)) checked @endif
                     @if(isSuper) disabled @endif>
-                  <span>
-                    <span class="permission-name">{{ permission.name }}</span>
-                    <code class="permission-slug">{{ permission.slug }}</code>
-                  </span>
+                  <span>{{ permission.name }}<span class="m-check-desc m-mono">{{ permission.slug }}</span></span>
                 </label>
               @endforeach
             </div>
-          @endforeach
-        </div>
+          </div>
+        @endforeach
       </div>
+    </fieldset>
 
-      <div class="buttons mt-5">
-        <button class="button is-primary">{{ role ? 'Save changes' : 'Create role' }}</button>
-        <a href="/roles" class="button is-light">Cancel</a>
-      </div>
-    </form>
-  </div>
+    <div class="m-row">
+      <button class="m-btn m-btn-primary" type="submit">{{ role ? 'Save changes' : 'Create role' }}</button>
+      <a href="/roles" class="m-btn m-btn-ghost">Cancel</a>
+    </div>
+  </form>
 @endsection

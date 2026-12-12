@@ -1,21 +1,39 @@
+{{--
+  The admin shell (from the Megh UI kit): header, sidebar, page, footer.
+  Controllers pass `active` ('dashboard', 'users', ...) to highlight the sidebar link.
+--}}
 <!doctype html>
 <html lang="en">
 <head>
   @include('partials.head')
-  <title>@yield('title', 'Dashboard') · {{ appName }}</title>
-  @stack('styles')
 </head>
-<body>
-  @include('partials.header')
+<body class="m-shell">
+  @include('partials.icons')
 
-  <div class="app">
+  <header class="m-app-header">
+    <a href="/dashboard" class="m-header-box m-brand">
+      <img src="/static/megh-logo.svg" alt="MeghJs">
+      <span class="m-brand-divider"></span>
+      <span class="m-brand-name">Admin</span>
+    </a>
+    <div class="m-header-spacer"></div>
+    @include('partials.theme-toggle')
+    @include('partials.account')
+    <button class="m-header-box m-menu-toggle" type="button" data-sidebar-toggle="app-sidebar" aria-label="Menu" aria-expanded="false">
+      <svg class="m-icon" style="font-size:18px"><use href="#i-menu"/></svg>
+    </button>
+  </header>
+
+  <div class="m-app">
     @include('partials.sidebar', { active })
 
-    <main class="page">
+    <main class="m-page">
       @include('partials.flash')
       @yield('content')
     </main>
   </div>
+
+  <footer class="m-app-footer"><span>© {{ appName }}</span><span class="m-spacer"></span><span>Built with MeghJs</span></footer>
 
   @stack('scripts')
 </body>

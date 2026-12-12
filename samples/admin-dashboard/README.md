@@ -2,7 +2,7 @@
 
 A server-rendered admin panel: sign up, log in, a dashboard, and screens to
 manage users and roles. Built with Megh views (`.megh.html`), cookie
-sessions, the Megh ORM on SQLite, and [Bulma](https://bulma.io) from a CDN, in light and dark themes.
+sessions, the Megh ORM on SQLite, and the Megh UI kit, in dark and light themes.
 No front-end build step.
 
 ## Run it
@@ -87,24 +87,30 @@ gate.authorize("users.view");                    // in a handler
 | `withCount`, `whereHas`, search, `paginate()` | `src/services/user.service.ts`, `role.service.ts` |
 | HTML 403/404 pages for browsers, JSON for APIs | `src/filters/html-error.filter.ts` |
 | CSRF check on form posts | `src/middlewares/same-origin.middleware.ts` |
-| Layouts, partials, a `<x-field>` component, `@auth`, `@can`, `@session`, `@method` | `views/` |
-| Light / dark / system theme, Megh logo colours | `public/css/app.css`, `public/js/app.js`, `views/partials/head.megh.html` |
+| Layouts, partials, a `<x-field>` component, `@auth`, `@can`, `@session`, `@method`, `@json` | `views/` |
+| The Megh UI kit, light / dark / system theme | `public/css/megh-ui-future.css`, `public/js/megh-ui-future.js`, `views/partials/head.megh.html` |
+| Sign-ups chart from JSON in the view | `views/dashboard.megh.html`, `public/js/megh-ui-charts.js` |
 | Static files (logo, CSS, JS) at `/static/*` | `app.useStaticFiles()` in `src/app.ts` |
+| Confirm before deleting (`<form data-confirm>`) | `public/js/app.js` |
 
 ## Look and feel
 
-Bulma 1 from a CDN, themed with the Megh logo colours: the cloud blues
-(`#016AD3` → `#3AB3F4`) for primary buttons, links and charts, and the
-logo's red (`#E40205`) for accents. The layout is a plain admin layout: a
-navbar on top, a sidebar on the left (a row of links on phones) and the
-content. The components borrow from big storefront UIs: flat bordered cards,
-pill buttons, inset inputs with a blue focus ring, compact tables and tags.
+The Megh UI kit (`public/css/megh-ui-future.css`), the same look as the other
+samples: dark first, glass cards, the Megh blues with a red accent, Space
+Grotesk and JetBrains Mono. The pages use the kit's classes (`m-btn`,
+`m-card`, `m-table`, ...), so `public/css/app.css` stays almost empty.
 
-The navbar's theme button cycles **System → Light → Dark**. The choice is
-kept in `localStorage`, and a small script in `<head>` applies it before the
-page paints, so dark mode doesn't flash white. "System" follows the OS
-setting. Bulma switches on `<html data-theme>`, and `app.css` defines its own
-tokens for both themes.
+- `views/layouts/app.megh.html` is the kit's admin shell: header, sidebar
+  (it collapses to an icon rail on desktop and slides in on phones) and page.
+  `views/layouts/auth.megh.html` puts sign-in and sign-up next to a brand panel.
+- Icons come from one SVG sprite, `views/partials/icons.megh.html`:
+  `<svg class="m-icon"><use href="#i-users"/></svg>`.
+- The header's theme button cycles **System → Light → Dark**, saved in
+  `localStorage`. A small script in `<head>` applies it before the page
+  paints, so there's no flash of the wrong theme.
+- `public/js/megh-ui-future.js` adds the theme toggle, the account dropdown,
+  show-password buttons and the sidebar behaviour. `megh-ui-charts.js` draws
+  the dashboard chart from the JSON the view writes with `@json(...)`.
 
 ## Notes
 
@@ -117,8 +123,8 @@ tokens for both themes.
 - **CSRF.** The session cookie is `SameSite=Lax`, so other sites' forms
   don't send it. As a second layer, `SameOriginMiddleware` refuses POSTs whose
   `Origin` (or `Referer`) is another site. The forms don't use `@csrf`: Megh
-  renders that token but doesn't verify it yet, and `useMethodOverride()`
-  drops the `_token` field before a middleware could check it.
+  renders that token but doesn't verify it yet, and the form parser drops the
+  `_token` field before a middleware could check it.
 - **Guard rails.** Admins can't delete themselves, remove their own admin role
   or deactivate themselves. The `admin` and `user` roles can't be deleted and
   keep their slugs, because the code looks them up by slug.

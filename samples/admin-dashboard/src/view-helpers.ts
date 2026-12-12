@@ -45,7 +45,7 @@ export function shareViewHelpers(app: MeghApplication) {
     error(field: string): string | undefined {
       return currentSession()?.get<FormErrors>("errors")?.[field];
     },
-    /** Bulma's `is-danger` when the field failed validation. */
+    /** The kit's `is-danger` when the field failed validation. */
     invalid(field: string): string {
       return this.error(field) ? "is-danger" : "";
     },
