@@ -175,18 +175,38 @@ export function installMethodOverride(app: FastifyInstance) {
     },
   } as any);
 
-  // The routes need the form fields too; add a parser unless one exists.
-  // `_method` (routing) and `_token` (what `@csrf` renders) are dropped, so a
-  // DTO does not have to declare them: validation rejects unknown fields.
-  if (!app.hasContentTypeParser(URLENCODED)) {
-    app.addContentTypeParser(
-      URLENCODED,
-      { parseAs: "string" },
-      (_req, body, done) => {
-        const fields = parseForm(body as string);
-        for (const key of FORM_ONLY_FIELDS) delete fields[key];
-        done(null, fields);
-      },
-    );
-  }
+  // The routes need the form fields too.
+  addFormParser(app);
+}
+
+/**
+ * Parse `application/x-www-form-urlencoded` bodies for `@Body()`, unless a
+ * parser for that type is already registered. `_method` (routing) and
+ * `_token` (what `@csrf` renders) are dropped, so a DTO does not have to
+ * declare them: validation rejects unknown fields.
+ */
+export function addFormParser(app: FastifyInstance) {
+  if (app.hasContentTypeParser(URLENCODED)) return;
+  app.addContentTypeParser(
+    URLENCODED,
+    { parseAs: "string" },
+    (_req, body, done) => {
+      const fields = parseForm(body as string);
+      for (const key of FORM_ONLY_FIELDS) delete fields[key];
+      done(null, fields);
+    },
+  );
+}
+
+/**
+ * `addFormParser()` as a plugin registered last, so it runs after the app's
+ * own plugins have loaded: one that brings its own parser, such as
+ * `@fastify/formbody`, wins instead of failing as "already present".
+ * `skip-override` (what fastify-plugin sets) puts the parser on the root, for
+ * every route.
+ */
+export function addFormParserLast(app: FastifyInstance) {
+  const plugin = async (instance: FastifyInstance) => addFormParser(instance);
+  (plugin as any)[Symbol.for("skip-override")] = true;
+  app.register(plugin);
 }

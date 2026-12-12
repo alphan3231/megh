@@ -474,8 +474,8 @@ The form POSTs with a hidden `_method` field, and Megh routes the request to
 the body of a form POST (`application/x-www-form-urlencoded` or
 `multipart/form-data`). A `_method` in a query string or a JSON body is ignored.
 
-`useMethodOverride()` also parses urlencoded bodies for `@Body()`, unless you
-registered a parser for that type yourself. The hidden `_method` and `_token`
+`useMethodOverride()` also parses urlencoded bodies for `@Body()`, as
+`useSession()` does, unless you registered a parser for that type yourself. The hidden `_method` and `_token`
 fields are stripped from the parsed body so your DTO does not need to declare
 them.
 

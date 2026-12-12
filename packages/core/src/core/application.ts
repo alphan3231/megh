@@ -51,7 +51,10 @@ import {
   type GlobalMiddlewareOptions,
   type UseAuthorizationOptions,
 } from "../http/middleware";
-import { installMethodOverride } from "../http/method-override";
+import {
+  addFormParserLast,
+  installMethodOverride,
+} from "../http/method-override";
 import {
   installSession,
   loginRedirectFilter,
@@ -1161,20 +1164,6 @@ export class MeghApplication implements IMeghApplication {
   }
 
   /**
-   * Let HTML forms send PUT, PATCH and DELETE. The form POSTs with a hidden
-   * `_method` field, which `@method('PUT')` renders in a view, and the
-   * request goes to the route for that method:
-   *
-   *   <form method="post" action="/todos/1">
-   *     @method('DELETE')
-   *     <button>Delete</button>
-   *   </form>
-   *
-   * Only urlencoded form POSTs are rerouted. Also parses
-   * `application/x-www-form-urlencoded` bodies for `@Body()`, unless a parser
-   * for that type is already registered.
-   */
-  /**
    * Cookie sessions for server-rendered apps. The cookie carries only a
    * signed random ID; the data stays on the server, in memory by default.
    * Inject the session with `@Session()`; views get it as `session`.
@@ -1184,6 +1173,10 @@ export class MeghApplication implements IMeghApplication {
    *
    * Call `session.regenerate()` when a user logs in and `session.destroy()`
    * when they log out.
+   *
+   * Also parses `application/x-www-form-urlencoded` bodies, what a plain
+   * `<form method="post">` sends (a logout button, a login form), unless a
+   * parser for that type is registered by the time the app starts.
    */
   useSession(options: SessionOptions = {}) {
     this.assertNotStarted("useSession");
@@ -1219,6 +1212,20 @@ export class MeghApplication implements IMeghApplication {
     return this;
   }
 
+  /**
+   * Let HTML forms send PUT, PATCH and DELETE. The form POSTs with a hidden
+   * `_method` field, which `@method('PUT')` renders in a view, and the
+   * request goes to the route for that method:
+   *
+   *   <form method="post" action="/todos/1">
+   *     @method('DELETE')
+   *     <button>Delete</button>
+   *   </form>
+   *
+   * Only urlencoded form POSTs are rerouted. Also parses
+   * `application/x-www-form-urlencoded` bodies for `@Body()`, unless a parser
+   * for that type is already registered.
+   */
   useMethodOverride() {
     this.assertNotStarted("useMethodOverride");
     if (this.usesMethodOverride) {
@@ -1792,6 +1799,8 @@ export class MeghApplication implements IMeghApplication {
   private async finishStartup() {
     this.installRateLimiting();
     this.installErrorHandling();
+    // Session apps post forms; without a parser Fastify answers 415.
+    if (this.usesSession) addFormParserLast(this.fastify);
 
     await this.fastify.ready();
 

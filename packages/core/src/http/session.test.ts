@@ -67,6 +67,11 @@ class SessionController {
     return Results.Redirect("/s/home");
   }
 
+  @Post("/form")
+  form(@Body() body: Record<string, unknown>) {
+    return body;
+  }
+
   @Get("/home")
   home() {
     return Results.View("home");
@@ -94,7 +99,10 @@ afterAll(() => {
 
 const apps: MeghApplication[] = [];
 
-async function boot(options: SessionOptions = { secret: SECRET }) {
+async function boot(
+  options: SessionOptions = { secret: SECRET },
+  before?: (app: MeghApplication) => void,
+) {
   vi.spyOn(console, "log").mockImplementation(() => {});
   const app = MeghApplication.getInternalApp();
   app.useErrorLogger(false);
@@ -102,12 +110,13 @@ async function boot(options: SessionOptions = { secret: SECRET }) {
   app.useAuthentication(SessionAuth);
   app.useViews(new ViewEngine({ root: viewsRoot, cache: false }));
   app.useControllers([SessionController]);
+  before?.(app);
   apps.push(app);
-  const before = process.listeners("SIGTERM");
+  const listeners = process.listeners("SIGTERM");
   await app.run(0, { host: "127.0.0.1" });
   for (const sig of ["SIGTERM", "SIGINT"] as const) {
     for (const l of process.listeners(sig)) {
-      if (!before.includes(l)) process.removeListener(sig, l);
+      if (!listeners.includes(l)) process.removeListener(sig, l);
     }
   }
   return app;
@@ -241,6 +250,72 @@ describe("useSession", () => {
 
     const after = await app.inject({ url: "/s/home", headers: { cookie } });
     expect(after.body).toContain("Log in");
+  });
+
+  describe("form posts", () => {
+    const FORM = { "content-type": "application/x-www-form-urlencoded" };
+
+    it("accepts a logout button's urlencoded POST instead of a 415", async () => {
+      const app = await boot();
+      const login = await app.inject({
+        method: "POST",
+        url: "/s/login",
+        payload: { id: 1 },
+      });
+      const cookie = pair(cookieOf(login)!);
+      const logout = await app.inject({
+        method: "POST",
+        url: "/s/logout",
+        headers: { ...FORM, cookie },
+        payload: "",
+      });
+      expect(logout.statusCode).toBe(302);
+      expect(cookieOf(logout)).toMatch(/^megh_session=; .*Max-Age=0/);
+    });
+
+    it("parses the fields for @Body(), without the hidden _token and _method", async () => {
+      const app = await boot();
+      const res = await app.inject({
+        method: "POST",
+        url: "/s/form",
+        headers: FORM,
+        payload: "email=a%40b.c&tags=x&tags=y&_token=t&_method=POST",
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({ email: "a@b.c", tags: ["x", "y"] });
+    });
+
+    it("leaves the parser to the app when a plugin brings its own", async () => {
+      const app = await boot({ secret: SECRET }, (a) => {
+        // Like @fastify/formbody: a plugin that adds the parser on the root.
+        const plugin = async (f: any) =>
+          f.addContentTypeParser(
+            FORM["content-type"],
+            { parseAs: "string" },
+            (_r: unknown, _b: unknown, done: any) => done(null, { mine: true }),
+          );
+        (plugin as any)[Symbol.for("skip-override")] = true;
+        (a as any).fastify.register(plugin);
+      });
+      const res = await app.inject({
+        method: "POST",
+        url: "/s/form",
+        headers: FORM,
+        payload: "a=1",
+      });
+      expect(res.json()).toEqual({ mine: true });
+    });
+
+    it("works alongside useMethodOverride()", async () => {
+      const app = await boot({ secret: SECRET }, (a) => a.useMethodOverride());
+      const res = await app.inject({
+        method: "POST",
+        url: "/s/form",
+        headers: FORM,
+        payload: "a=1&_token=t",
+      });
+      expect(res.json()).toEqual({ a: "1" });
+    });
   });
 
   it("marks the cookie Secure behind HTTPS, and honours cookie options", async () => {
