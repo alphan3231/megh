@@ -51,4 +51,20 @@ export class UsersService {
     this.users.push(user);
     return user;
   }
+
+  /**
+   * Add a provider account to a signed-in user. No email check here: being
+   * signed in already proves who the user is. Returns an error message
+   * instead when the account already signs in as someone else.
+   */
+  link(user: User, profile: OAuthProfile): string | undefined {
+    const account = `${profile.provider}:${profile.id}`;
+    const owner = this.users.find((u) => u.accounts.includes(account));
+    if (owner === user) return undefined;
+    if (owner) return "That account already signs in as another user.";
+    user.accounts.push(account);
+    if (!user.email && profile.emailVerified) user.email = profile.email;
+    if (!user.avatar) user.avatar = profile.avatar;
+    return undefined;
+  }
 }

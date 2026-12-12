@@ -35,11 +35,13 @@ function browser() {
     }
   };
   const request = async (method: "GET" | "POST", url: string) => {
-    const res = await app.inject({
-      method,
-      url,
-      headers: { accept: "text/html", cookie: [...jar].map(([k, v]) => `${k}=${v}`).join("; ") },
-    });
+    const headers: Record<string, string> = {
+      accept: "text/html",
+      cookie: [...jar].map(([k, v]) => `${k}=${v}`).join("; "),
+    };
+    // A POST from an HTML form, as the Sign out button sends it.
+    if (method === "POST") headers["content-type"] = "application/x-www-form-urlencoded";
+    const res = await app.inject({ method, url, headers, payload: method === "POST" ? "" : undefined });
     remember(res.headers);
     return res;
   };
@@ -136,6 +138,62 @@ describe("Sign in with GitHub", () => {
     expect(page).toContain("None verified");
     expect(page).not.toContain("someone@example.com");
   });
+
+  describe("linking another account from the home page", () => {
+    const as = (id: number) => {
+      github.user = { id, login: `user${id}`, name: `User ${id}`, avatar_url: "" };
+      github.emails = [];
+    };
+    const signIn = async (id: number) => {
+      as(id);
+      const b = browser();
+      const start = await b.request("GET", "/auth/github");
+      await b.request("GET", github.approve(start.headers.location as string));
+      return b;
+    };
+    const link = async (b: ReturnType<typeof browser>, id: number) => {
+      as(id);
+      const start = await b.request("POST", "/auth/github/link");
+      expect(start.statusCode).toBe(302);
+      return b.request("GET", github.approve(start.headers.location as string));
+    };
+    const userId = async (b: ReturnType<typeof browser>) =>
+      (await b.request("GET", "/")).body.match(/User ID<\/dt><dd class="mono">(\d+)/)?.[1];
+
+    it("adds the account to the signed-in user, who can then sign in with it", async () => {
+      const b = await signIn(3001);
+      const id = await userId(b);
+      const back = await link(b, 3002);
+      expect(back.headers.location).toBe("/");
+      const home = (await b.request("GET", "/")).body;
+      expect(home).toContain("Linked your GitHub account.");
+      expect(home).toContain("github:3001, github:3002");
+
+      const other = await signIn(3002);
+      expect(await userId(other)).toBe(id);
+    });
+
+    it("refuses an account that already signs in as another user", async () => {
+      await signIn(3101);
+      const b = await signIn(3102);
+      await link(b, 3101);
+      const home = (await b.request("GET", "/")).body;
+      expect(home).toContain("That account already signs in as another user.");
+      expect(home).not.toContain("github:3101");
+    });
+
+    it("needs a signed-in user", async () => {
+      const b = browser();
+      const res = await b.request("POST", "/auth/github/link");
+      expect(res.statusCode).toBe(303);
+      expect(res.headers.location).toBe("/login");
+    });
+
+    it("shows a Link button only for providers the user hasn't linked", async () => {
+      const b = await signIn(3201);
+      expect((await b.request("GET", "/")).body).not.toContain('action="/auth/github/link"');
+    });
+  });
 });
 
 describe("UsersService: linking accounts", () => {
@@ -167,5 +225,23 @@ describe("UsersService: linking accounts", () => {
     expect(other.id).not.toBe(owner.id);
     expect(other.email).toBeNull();
     expect(owner.accounts).toEqual(["github:1"]);
+  });
+
+  it("links any account to a signed-in user, even without a verified email", () => {
+    const users = new UsersService();
+    const me = users.findOrCreate(profile({ id: "1" }));
+    expect(users.link(me, profile({ provider: "microsoft", id: "m1", email: "me@example.com" }))).toBeUndefined();
+    expect(me.accounts).toEqual(["github:1", "microsoft:m1"]);
+    // An unverified email still isn't taken as the user's email.
+    expect(me.email).toBeNull();
+  });
+
+  it("won't take an account from another user", () => {
+    const users = new UsersService();
+    const owner = users.findOrCreate(profile({ id: "1" }));
+    const me = users.findOrCreate(profile({ id: "2" }));
+    expect(users.link(me, profile({ id: "1" }))).toMatch(/another user/);
+    expect(owner.accounts).toEqual(["github:1"]);
+    expect(me.accounts).toEqual(["github:2"]);
   });
 });

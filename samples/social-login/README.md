@@ -53,9 +53,10 @@ on its own for linking accounts by verified email only.
 
 | File | |
 |---|---|
-| `src/app.ts` | `useSession({ loginPath })`, `useOAuth({ providers: { github: github() } })`, views and static files |
-| `src/controllers/auth.controller.ts` | `/login`, `/auth/:provider`, its callback, `/logout` |
+| `src/app.ts` | `useSession({ loginPath })`, `useOAuth()` with GitHub, plus Google and Microsoft when their client IDs are set, views and static files |
+| `src/controllers/auth.controller.ts` | `/login`, `/auth/:provider`, its callback, `POST /auth/:provider/link` (link another account while signed in), `/logout` |
 | `src/services/users.service.ts` | Users in memory, and the account-linking rules |
+| `src/providers.ts` | Display names for the provider buttons |
 | `src/auth/session.authentication.ts` | `request.user` from the session's `userId` |
 | `src/auth/authorization.ts` | `@Authorized()`: signed in, or a 401 that `loginPath` turns into `/login` |
 | `views/` | The layout, the login page and the home page |

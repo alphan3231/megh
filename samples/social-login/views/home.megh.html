@@ -16,6 +16,11 @@
         <dt>Email</dt><dd>{{ user.email ?? 'None verified' }}</dd>
         <dt>Signs in with</dt><dd class="mono">{{ user.accounts.join(', ') }}</dd>
       </dl>
+      @foreach(linkable as p)
+        <form method="post" action="/auth/{{ p.id }}/link">
+          <button class="btn btn-dark btn-block"><svg class="icon"><use href="#i-{{ p.id }}"/></svg> Link {{ p.name }} account</button>
+        </form>
+      @endforeach
     </div>
     <div class="card-footer">
       <form method="post" action="/logout">
