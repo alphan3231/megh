@@ -1,6 +1,6 @@
 /**
  * Framework-internal access to the Fastify instance behind an application.
- * Not exported from the package: apps use `registerFastifyPlugin()`,
+ * Not exported from the package: apps use `useFastifyPlugin()`,
  * `inject()` and `address()`; plugins get it as `ctx.http`.
  */
 import type { FastifyInstance } from "fastify";

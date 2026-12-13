@@ -74,6 +74,22 @@ Before, they were silently ignored, so a late
 `useAuthorization(..., { default: 'authenticated' })` left every route public.
 Call them before `run()`, or in an `onInit` hook.
 
+### `registerFastifyPlugin()` is now `useFastifyPlugin()`
+
+**Affects you if** your app calls `app.registerFastifyPlugin()`. Rename it;
+the arguments are the same. It also takes an array, to load several plugins
+in order:
+
+```ts
+// Before
+app.registerFastifyPlugin(etag);
+
+// After
+app.useFastifyPlugin(etag);
+app.useFastifyPlugin(etag, { weak: true });
+app.useFastifyPlugin([etag, helmet]);
+```
+
 ## Added
 
 - **Multi-handler `useAuthentication()` and `@Authenticate()`:** pass an

@@ -141,6 +141,15 @@ import {
   createRequestIdGenerator,
   installRequestContext,
 } from "../observability/request-context";
+
+/** A Fastify plugin, or a dynamic `import()` of one, for `useFastifyPlugin()`. */
+type FastifyPlugin<Options extends FastifyPluginOptions> =
+  | FastifyPluginCallback<Options>
+  | FastifyPluginAsync<Options>
+  | Promise<{
+      default: FastifyPluginCallback<Options> | FastifyPluginAsync<Options>;
+    }>;
+
 // ---------------------------------------------------------------------------
 // Lazy loaders for optional peer dependencies
 // ---------------------------------------------------------------------------
@@ -306,28 +315,36 @@ export class MeghApplication implements IMeghApplication {
   // ── Fastify plugins ──────────────────────────────────────────────────────
 
   /**
-   * Register a Fastify plugin, for anything Megh doesn't cover with a `use*`
-   * method. Call it before `run()` or inside an `onInit()` hook; Megh loads it
-   * before adding routes, so plugins that hook into routes see all of them.
-   * Errors from the plugin surface when the app starts.
+   * Use one or more Fastify plugins, for anything Megh doesn't cover with a
+   * `use*` method. Call it before `run()` or inside an `onInit()` hook; Megh
+   * loads plugins before adding routes, so plugins that hook into routes see
+   * all of them. An array loads its plugins in order, without options.
+   * Errors from a plugin surface when the app starts.
    *
    *   import etag from "@fastify/etag";
-   *   app.registerFastifyPlugin(etag);
-   *   app.registerFastifyPlugin(etag, { weak: true });
+   *   app.useFastifyPlugin(etag);
+   *   app.useFastifyPlugin(etag, { weak: true });
+   *   app.useFastifyPlugin([etag, helmet]);
    */
-  registerFastifyPlugin<Options extends FastifyPluginOptions>(
-    plugin:
-      | FastifyPluginCallback<Options>
-      | FastifyPluginAsync<Options>
-      | Promise<{
-          default: FastifyPluginCallback<Options> | FastifyPluginAsync<Options>;
-        }>,
+  useFastifyPlugin<Options extends FastifyPluginOptions>(
+    plugin: FastifyPlugin<Options>,
     options?: FastifyRegisterOptions<Options>,
-  ) {
+  ): this;
+  useFastifyPlugin(plugins: readonly FastifyPlugin<any>[]): this;
+  useFastifyPlugin<Options extends FastifyPluginOptions>(
+    plugin: FastifyPlugin<Options> | readonly FastifyPlugin<any>[],
+    options?: FastifyRegisterOptions<Options>,
+  ): this {
     if (this.routesMapped) {
       throw new SystemUseError(
-        "registerFastifyPlugin() must be called before run() or inside an onInit() hook",
+        "useFastifyPlugin() must be called before run() or inside an onInit() hook",
       );
+    }
+    if (Array.isArray(plugin)) {
+      for (const item of plugin) {
+        this.fastify.register(item as FastifyPluginCallback, {});
+      }
+      return this;
     }
     this.fastify.register(
       plugin as FastifyPluginCallback<Options>,

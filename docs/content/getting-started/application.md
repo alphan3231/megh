@@ -48,14 +48,18 @@ const app = Megh.createApplication({
 ### Fastify plugins
 
 Megh runs on Fastify but does not expose the Fastify instance. For anything
-Megh doesn't wrap, register a Fastify plugin with `registerFastifyPlugin()`:
+Megh doesn't wrap, use a Fastify plugin with `useFastifyPlugin()`:
 
 ```ts
 import etag from '@fastify/etag';
+import helmet from '@fastify/helmet';
 
-app.registerFastifyPlugin(etag);
-app.registerFastifyPlugin(etag, { weak: true }); // with options
+app.useFastifyPlugin(etag);
+app.useFastifyPlugin(etag, { weak: true }); // with options
+app.useFastifyPlugin([etag, helmet]); // several, loaded in order
 ```
+
+An array takes no options: pass a plugin that needs options on its own.
 
 Call it before `run()` or inside an `onInit()` hook. Megh loads the plugins
 before it adds routes, so plugins that hook into routes, such as

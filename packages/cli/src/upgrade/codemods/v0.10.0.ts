@@ -1,4 +1,4 @@
-import { Node } from "ts-morph";
+import { Node, SyntaxKind } from "ts-morph";
 import { coreImports } from "../ast";
 import type { Codemod } from "../codemod";
 import type { DependencyChange } from "../registry";
@@ -66,7 +66,20 @@ const driverPeers: Codemod = {
   },
 };
 
-export const codemods0100: Codemod[] = [ormPackage, driverPeers];
+/** `app.registerFastifyPlugin()` is renamed `app.useFastifyPlugin()`. */
+const useFastifyPlugin: Codemod = {
+  id: "use-fastify-plugin",
+  version: "0.10.0",
+  title: "registerFastifyPlugin() is now useFastifyPlugin()",
+  guide: `${GUIDE_0100}#registerfastifyplugin-is-now-usefastifyplugin`,
+  transform(sf, ctx) {
+    for (const access of sf.getDescendantsOfKind(SyntaxKind.PropertyAccessExpression)) {
+      if (access.getName() === "registerFastifyPlugin") ctx.replace(access.getNameNode(), "useFastifyPlugin");
+    }
+  },
+};
+
+export const codemods0100: Codemod[] = [ormPackage, driverPeers, useFastifyPlugin];
 
 /** Add `@meghjs/orm` to apps that use the ORM. */
 export const dependencies0100: DependencyChange = {
