@@ -1,0 +1,84 @@
+@extends('layouts.app')
+
+@section('title', 'Dashboard')
+
+@section('content')
+  <h1 class="m-page-title">Shop events</h1>
+  <p class="m-page-subtitle">
+    Place an order and follow it through the processes: the replica that took it publishes
+    <code>OrderPlaced</code>, one replica reserves the stock, every replica drops its cached catalog,
+    and the worker sends the confirmation. The page refreshes itself every two seconds.
+  </p>
+
+  @if(notice)
+    <div class="m-alert m-alert-success"><svg class="m-icon"><use href="#i-check-circle"/></svg><div>{{ notice }}</div></div>
+  @endif
+  @if(error)
+    <div class="m-alert m-alert-danger"><svg class="m-icon"><use href="#i-x-circle"/></svg><div><strong>Couldn't place the order</strong>{{ error }}</div></div>
+  @endif
+
+  <div class="m-grid m-grid-2 section">
+    <div class="m-card" id="order">
+      <div class="m-card-header"><h3>Place an order</h3></div>
+      <div class="m-card-body">
+        <form method="post" action="/orders" class="m-stack">
+          <div class="m-field">
+            <label class="m-label" for="product_id">Product</label>
+            <select class="m-select" id="product_id" name="product_id">
+              @foreach(products as product)
+                <option value="{{ product.id }}">{{ product.name }} · {{ money(product.price_cents) }}</option>
+              @endforeach
+            </select>
+          </div>
+          <div class="m-field">
+            <label class="m-label" for="quantity">Quantity</label>
+            <input class="m-input" id="quantity" name="quantity" type="number" min="1" max="10" value="1">
+          </div>
+          <div class="m-row">
+            <button class="m-btn m-btn-primary" type="submit"><svg class="m-icon"><use href="#i-plus"/></svg> Place order</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="m-card" id="reports">
+      <div class="m-card-header"><h3>Queue a report</h3></div>
+      <div class="m-card-body m-stack">
+        <p class="m-muted">
+          <code>ReportQueue</code> jobs. The web replicas only add them; the worker process
+          (<code>megh worker:run</code>) runs the handlers and writes the result to the feed.
+        </p>
+        <div class="m-row">
+          <form method="post" action="/reports">
+            <input type="hidden" name="kind" value="inventory">
+            <button class="m-btn" type="submit"><svg class="m-icon"><use href="#i-download"/></svg> Inventory report</button>
+          </form>
+          <form method="post" action="/reports">
+            <input type="hidden" name="kind" value="sales">
+            <button class="m-btn" type="submit"><svg class="m-icon"><use href="#i-download"/></svg> Sales report</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="live" data-src="/live">
+    @include('partials.live', { products, orders, stats, activity, instances, catalog })
+  </div>
+
+  <div class="m-card section" id="how">
+    <div class="m-card-header"><h3>What runs where</h3></div>
+    <div class="m-table-wrap">
+      <table class="m-table">
+        <thead><tr><th>Piece</th><th>Kind</th><th>Runs on</th></tr></thead>
+        <tbody>
+          <tr><td class="m-mono">ReserveStockListener</td><td><span class="m-badge m-badge-brand">listener</span></td><td>One web replica per order: the replicas share the group <code>inventory</code></td></tr>
+          <tr><td class="m-mono">ClearCatalogCacheListener</td><td><span class="m-badge m-badge-solid">broadcast</span></td><td>Every web replica, each in a group of its own (<code>broadcast: true</code>)</td></tr>
+          <tr><td class="m-mono">EmailWorker</td><td><span class="m-badge m-badge-success">worker</span></td><td>The worker process, from the <code>email</code> queue</td></tr>
+          <tr><td class="m-mono">ReportQueue</td><td><span class="m-badge m-badge-warning">queue</span></td><td>Added on a web replica, handled by the worker process</td></tr>
+          <tr><td class="m-mono">StockSnapshotTask</td><td><span class="m-badge">task</span></td><td>Every 30 seconds, on one web replica (a lock in Redis)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+@endsection

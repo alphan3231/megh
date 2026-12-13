@@ -22,7 +22,7 @@ or a **decoupled** API + frontend setup:
 
 | Framework | Mode | Quick start | Guide |
 | --- | --- | --- | --- |
-| **Angular / Analog** | Integrated (Inertia + Analog) or Standalone SPA | `samples/inertia-angular` or `ng new` | [Megh with Angular / Analog](/advanced/starter-kits/angular) |
+| **Angular / Analog** | Integrated (Inertia + Analog) or Standalone SPA | `samples/angular-crm` or `ng new` | [Megh with Angular / Analog](/advanced/starter-kits/angular) |
 | **Next.js** | Decoupled (App Router + Megh API) | `create-next-app` + `megh new api` | [Megh with Next.js](/advanced/starter-kits/nextjs) |
 | **Nuxt** | Decoupled (Nuxt + Megh API) | `nuxi init` + `megh new api` | [Megh with Nuxt](/advanced/starter-kits/nuxt) |
 | **Vue** | Integrated (Inertia CLI) or Decoupled SPA | `npx @meghjs/cli new myapp --inertia` | [Megh with Vue](/advanced/starter-kits/vue) |

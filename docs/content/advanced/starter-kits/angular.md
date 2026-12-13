@@ -16,7 +16,7 @@ You can pair Angular with Megh in two ways:
 
 Because Inertia.js does not ship an official Angular adapter, Megh includes a
 complete working starter in
-[`samples/inertia-angular`](https://github.com/meghjs/megh/tree/main/samples/inertia-angular):
+[`samples/angular-crm`](https://github.com/meghjs/megh/tree/main/samples/angular-crm):
 
 - **Angular 22** (21+), zoneless, standalone components and signals
 - Compiled by [`@analogjs/vite-plugin-angular`](https://analogjs.org) alongside
@@ -31,7 +31,7 @@ complete working starter in
 
 ```sh
 git clone https://github.com/meghjs/megh.git
-cd megh/samples/inertia-angular
+cd megh/samples/angular-crm
 npm install
 npm run start:dev      # Megh on :4000, Vite dev server on :5183
 ```

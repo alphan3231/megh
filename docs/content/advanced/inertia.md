@@ -270,8 +270,9 @@ Coverage of the Inertia v3 protocol in this release:
 
 Rendering the root view on the server is not Inertia SSR. In SSR, the page
 component's HTML is rendered on the server, and Megh does not do this.
-The supported features are tested with the official `@inertiajs/vue3`
-client in the [`inertia-vue` sample](https://github.com/meghjs/megh/tree/main/samples/inertia-vue).
+The supported features are covered by the protocol tests in `@meghjs/core`
+and end to end in the
+[`angular-crm` sample](https://github.com/meghjs/megh/tree/main/samples/angular-crm).
 
 ## Errors
 

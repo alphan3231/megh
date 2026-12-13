@@ -12,6 +12,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
       { text: 'Installation', link: '/getting-started/installation' },
       { text: 'Quick Start', link: '/getting-started/usage' },
       { text: 'Application', link: '/getting-started/application' },
+      { text: 'Examples', link: '/examples' },
     ],
   },
   {
@@ -190,6 +191,9 @@ export default defineConfigWithTheme<ThemeConfig>({
   title: 'Megh',
   description,
   cleanUrls: true,
+  // loading="lazy" on markdown images: the Examples page's screenshots come
+  // in dark and light, and the hidden theme's are then never fetched.
+  markdown: { image: { lazyLoading: true } },
   lastUpdated: true,
   // The futuristic theme (theme/style.css) is designed dark-first; readers can still switch to light.
   appearance: 'dark',
@@ -225,6 +229,7 @@ export default defineConfigWithTheme<ThemeConfig>({
       },
       { text: 'Database', link: '/advanced/orm', activeMatch: '^/advanced/(orm|database)' },
       { text: 'CLI', link: '/cli/basic', activeMatch: '^/cli/' },
+      { text: 'Examples', link: '/examples', activeMatch: '^/examples' },
       { text: 'AI', link: '/ai/mcp', activeMatch: '^/ai/' },
       { text: 'Reference', link: '/reference/api', activeMatch: '^/reference/' },
       {

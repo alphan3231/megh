@@ -19,7 +19,16 @@ users[0].posts[0].comments[0].body; // typed
 User.where('emial', 'x');           // compile error: '"emial"' is not assignable to '"id" | "email" | "name"'
 ```
 
-These pages cover everything the ORM does, so you don't need another library's docs.
+MeghORM is built on [Kysely](https://kysely.dev), the type-safe SQL query
+builder. Kysely builds and runs the SQL, and its dialects connect to
+PostgreSQL, MySQL, SQLite and SQL Server. MeghORM adds models, relations,
+migrations and seeding on top. Kysely comes with `@meghjs/orm`, so you don't
+install it yourself. When you need SQL that models don't cover, `Model.db()`
+gives you the Kysely instance underneath (see
+[Raw queries](/advanced/orm/query-builder#raw-queries)).
+
+These pages cover everything the ORM does, so you don't need Kysely's docs to
+use it.
 
 ## Installation
 

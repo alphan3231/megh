@@ -5,7 +5,7 @@
 #   2. `megh new` a default and a --minimal app, installing the packed tarballs
 #      instead of the npm versions; build, test, start, curl, stop.
 #   3. `megh sc:auth` and `megh make:resource` on the default app, build and test again.
-#   4. Copy samples/todo-api, samples/blog-orm and samples/shop-events, point
+#   4. Copy samples/orm-blog-api, samples/distributed-shop and samples/social-signin, point
 #      them at the tarballs, build and run their unit and e2e tests.
 #
 # Usage: bash scripts/smoke.sh            (or npm run smoke)
@@ -225,7 +225,7 @@ step "smoke-app: build and test after the generators"
 (cd "$dir" && npm test) || fail "smoke-app: npm test failed after sc:auth and make:resource"
 
 # ── 4. Samples ───────────────────────────────────────────────────────────────
-for sample in todo-api blog-orm shop-events social-login; do
+for sample in orm-blog-api distributed-shop social-signin; do
   dir="$WORK/samples/$sample"
   step "samples/$sample: copy, install the tarballs"
   mkdir -p "$dir"
