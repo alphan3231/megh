@@ -123,7 +123,7 @@ breaking changes, each with an upgrade guide. See the
 [versioning policy](/reference/versioning) and
 [upcoming changes](/getting-started/upgrading-next).
 
-> **On 0.8.x?** See [Upgrading to 0.9](/getting-started/upgrading-0.9).
+> **On 0.9.x?** See [Upgrading to 0.10](/getting-started/upgrading-0.10).
 
 > **On 0.5.x?** See [Upgrading to 0.6](/getting-started/upgrading-0.6).
 

@@ -171,7 +171,7 @@ transport uses.
 ## Trying the next release
 
 `npm install` gives you the latest release. Before a new release is final,
-prereleases of it (versions like `0.10.0-next.0`) are published under the
+prereleases of it (versions like `0.11.0-next.0`) are published under the
 `next` tag:
 
 ```sh
@@ -181,7 +181,7 @@ npm install @meghjs/core@next @meghjs/cli@next   # move a project to it
 
 The [docs for the next release](https://meghjs.github.io/next/) cover the new
 APIs, and its upgrade guide lists the breaking changes. A version range such
-as `^0.9.0` never installs a prerelease, so `npm update` keeps you on the
+as `^0.10.0` never installs a prerelease, so `npm update` keeps you on the
 latest release until you choose `@next`.
 
 ## Module format
