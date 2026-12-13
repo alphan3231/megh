@@ -1,0 +1,31 @@
+@extends('layouts.app')
+
+@section('title', 'Home')
+
+@section('content')
+  <div class="m-card">
+    <div class="m-card-header profile">
+      @if (user.avatar)
+        <img class="m-avatar m-avatar-lg" src="{{ user.avatar }}" alt="">
+      @endif
+      <h3>{{ user.name }}</h3>
+    </div>
+    <div class="m-card-body">
+      <dl class="facts">
+        <dt>User ID</dt><dd class="m-mono">{{ user.id }}</dd>
+        <dt>Email</dt><dd>{{ user.email ?? 'None verified' }}</dd>
+        <dt>Signs in with</dt><dd class="m-mono">{{ user.accounts.join(', ') }}</dd>
+      </dl>
+      @foreach(linkable as p)
+        <form method="post" action="/auth/{{ p.id }}/link">
+          <button class="m-btn m-btn-dark m-btn-block"><svg class="m-icon"><use href="#i-{{ p.id }}"/></svg> Link {{ p.name }} account</button>
+        </form>
+      @endforeach
+    </div>
+    <div class="m-card-footer">
+      <form method="post" action="/logout">
+        <button class="m-btn m-btn-outline"><svg class="m-icon"><use href="#i-log-out"/></svg> Sign out</button>
+      </form>
+    </div>
+  </div>
+@endsection

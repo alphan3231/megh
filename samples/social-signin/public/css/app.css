@@ -1,0 +1,9 @@
+/* Layout for this sample's pages only. Colours and components come from megh-ui-future.css. */
+.m-page.narrow { max-width: 480px; margin: 3rem auto; padding: 0 1rem; }
+.m-alert { margin-bottom: 1rem; }
+.m-btn-block { justify-content: center; margin-top: 1rem; }
+.m-card-header.profile { display: flex; align-items: center; gap: .75rem; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: .5rem 1rem; margin: 0; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; }
+.m-card-footer.m-muted { flex-wrap: nowrap; font-size: .9em; }

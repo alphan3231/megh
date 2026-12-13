@@ -1,0 +1,6 @@
+/* Layout for this sample's page only. Colours and components come from megh-ui-future.css. */
+.section { margin-top: 1.25rem; }
+.m-card[id] { scroll-margin-top: 76px; }
+.m-card-header h3 .m-mono { font-size: .9em; color: var(--megh-cyan); }
+.m-table td.m-mono, .m-table td .m-mono { font-size: 12.5px; }
+.m-alert { margin-bottom: 1rem; }

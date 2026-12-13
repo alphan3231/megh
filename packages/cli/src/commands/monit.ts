@@ -74,7 +74,7 @@ export async function monit(opts: MonitOptions = {}): Promise<void> {
           "content-security-policy":
             "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'",
         });
-        res.end(MONIT_PAGE.replace("__MEGH_TARGET__", escapeHtml(target)));
+        res.end(MONIT_PAGE.replaceAll("__MEGH_TARGET__", escapeHtml(target)));
         return;
       }
 

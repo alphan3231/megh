@@ -92,9 +92,10 @@ automatically in `form.errors`.
 
 ### Complete sample
 
-See [`samples/inertia-vue`](https://github.com/meghjs/megh/tree/main/samples/inertia-vue)
-for a full app showing shared props, flash messages, partial reloads, and
-end-to-end tests.
+[`samples/angular-crm`](https://github.com/meghjs/megh/tree/main/samples/angular-crm)
+is a full Inertia app (shared props, flash messages, partial reloads, sign-in
+with roles and permissions, end-to-end tests). Its pages are Angular, but the
+server side is the same for a Vue app.
 
 ## Option 2: Decoupled Vue Vite SPA
 

@@ -95,7 +95,7 @@ and reads the profile. `session.regenerate()` gives the signed-in visitor a
 new session ID, so a session planted in their browser before can't ride
 along.
 
-The [`social-login` sample](https://github.com/meghjs/megh/tree/main/samples/social-login)
+The [`social-signin` sample](https://github.com/meghjs/megh/tree/main/samples/social-signin)
 is this app, finished: GitHub sign-in, sessions and views, with end-to-end
 tests against a fake GitHub.
 

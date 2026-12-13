@@ -1,0 +1,31 @@
+@extends('layouts.app')
+
+@section('title', 'Sign in')
+
+@section('content')
+  <div class="m-card">
+    <div class="m-card-header"><h3>Sign in</h3></div>
+    <div class="m-card-body">
+      <p class="m-muted">No password here: the provider you pick tells this app who you are.</p>
+      @if (providers.includes('github'))
+        <a href="/auth/github" class="m-btn m-btn-dark m-btn-block m-btn-lg">
+          <svg class="m-icon"><use href="#i-github"/></svg> Continue with GitHub
+        </a>
+      @endif
+      @if (providers.includes('google'))
+        <a href="/auth/google" class="m-btn m-btn-dark m-btn-block m-btn-lg">
+          <svg class="m-icon"><use href="#i-google"/></svg> Continue with Google
+        </a>
+      @endif
+      @if (providers.includes('microsoft'))
+        <a href="/auth/microsoft" class="m-btn m-btn-dark m-btn-block m-btn-lg">
+          <svg class="m-icon"><use href="#i-microsoft"/></svg> Continue with Microsoft
+        </a>
+      @endif
+    </div>
+    <div class="m-card-footer m-muted">
+      <svg class="m-icon"><use href="#i-shield"/></svg>
+      The app asks for your public profile and your verified email.
+    </div>
+  </div>
+@endsection
