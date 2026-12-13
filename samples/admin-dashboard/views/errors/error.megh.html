@@ -1,12 +1,22 @@
-@extends('layouts.guest')
+{{-- 403 / 404 / 500 pages for browsers (src/filters/html-error.filter.ts). --}}
+<!doctype html>
+<html lang="en">
+<head>
+  @section('title', title)
+  @include('partials.head')
+</head>
+<body class="m-shell">
+  @include('partials.icons')
 
-@section('title', title)
-
-@section('content')
-  <div class="has-text-centered">
-    <p class="is-size-1 has-text-weight-bold has-text-link">{{ status }}</p>
-    <h1 class="title is-4">{{ title }}</h1>
-    <p class="mb-5">{{ message }}</p>
-    <a href="/dashboard" class="button is-primary">Back to the dashboard</a>
-  </div>
-@endsection
+  <main class="m-page m-page-contained m-flex m-place-center m-min-h-screen">
+    <div class="m-error-page">
+      <div class="m-error-code">{{ status }}</div>
+      <h1>{{ title }}</h1>
+      <p>{{ message }}</p>
+      <div class="m-row" style="justify-content:center">
+        <a href="/dashboard" class="m-btn m-btn-primary"><svg class="m-icon"><use href="#i-dashboard"/></svg> Back to the dashboard</a>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

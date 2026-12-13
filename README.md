@@ -386,7 +386,7 @@ Serve a folder with
 
 #### Views
 
-Vista HTML templates with layouts, includes, stacks and `<x-component>`
+HTML views with Megh Template: layouts, includes, stacks and `<x-component>`
 tags. `@react` embeds React components that mount in the browser.
 
 ```typescript

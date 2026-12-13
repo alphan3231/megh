@@ -181,7 +181,7 @@ Your own exception filters run first, so one that handles 401 itself wins.
 ## Gates
 
 For resource-level permission checks (`gate.authorize()`, `gate.authorizeAsync()`)
-and `@can` / `@cannot` directives in Vista views, see the dedicated
+and `@can` / `@cannot` directives in Megh Template views, see the dedicated
 [Gates](/core-concept/gates) guide.
 
 ## In views

@@ -1,8 +1,5 @@
-{{-- Cycles System → Light → Dark. public/js/app.js handles the click and sets the icon. --}}
-<button type="button" class="header-box" data-theme-toggle title="Theme">
-  <i class="fas fa-circle-half-stroke"></i>
-  <span class="hide-mobile">
-    <span class="line-1">Theme</span>
-    <span class="line-2" data-theme-label>System</span>
-  </span>
+{{-- Cycles System → Light → Dark and saves it (megh-ui-future.js handles the click). --}}
+<button class="m-header-box" type="button" data-theme-toggle aria-label="Theme">
+  <svg class="m-icon" style="font-size:18px"><use href="#i-sun-moon"/></svg>
+  <span class="m-hide-mobile"><span class="m-line-1">Theme</span><span class="m-line-2" data-theme-label>System</span></span>
 </button>

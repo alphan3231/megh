@@ -1,0 +1,29 @@
+{{-- Sign-in and sign-up (from the Megh UI kit): a brand panel next to the form, one column on phones. --}}
+<!doctype html>
+<html lang="en">
+<head>
+  @include('partials.head')
+</head>
+<body class="m-shell">
+  @include('partials.icons')
+
+  <main class="m-auth m-auth-split">
+    <div class="m-auth-panel">
+      <img src="/static/megh-logo.svg" alt="" class="m-auth-logo">
+      @section('panel')
+        <h2>{{ appName }}</h2>
+        <p>Users, roles and permissions, server-rendered with Megh views, sessions and the Megh ORM.</p>
+      @show
+    </div>
+    <div class="m-auth-main">
+      <div class="m-stack" style="width:100%;max-width:400px">
+        <div class="m-row m-row-end">@include('partials.theme-toggle')</div>
+        @include('partials.flash')
+        @yield('content')
+      </div>
+    </div>
+  </main>
+
+  @stack('scripts')
+</body>
+</html>

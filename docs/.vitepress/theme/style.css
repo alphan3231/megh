@@ -208,6 +208,16 @@ body {
   transition: scrollbar-color 0.2s;
 }
 .VPSidebar:hover { scrollbar-color: var(--megh-scroll-thumb) transparent; }
+@media (max-width: 959px) {
+  /* Below 960px the sidebar slides in over VitePress's dark backdrop. The
+     translucent glass would mix with it (a muddy grey panel in light mode,
+     the page's text showing through), so the open drawer is solid. */
+  .VPSidebar {
+    background-color: var(--vp-c-bg-alt) !important;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
 .VPSidebarItem.level-0 > .item > .text,
 .VPSidebarItem.level-0 > .item > h2.text {
   font-family: var(--vp-font-family-mono);

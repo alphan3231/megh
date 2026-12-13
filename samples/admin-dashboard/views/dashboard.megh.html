@@ -2,114 +2,110 @@
 
 @section('title', 'Dashboard')
 
-@section('content')
-  <h1 class="page-title">Hello, {{ auth.user.name }}</h1>
-  <p class="page-subtitle">Here's what's happening with your users.</p>
+@push('head')
+  <script src="/static/js/megh-ui-charts.js" defer></script>
+@endpush
 
-  <div class="columns is-multiline">
-    @foreach([
-      { label: 'Total users', value: stats.total, icon: 'users', href: '/users' },
-      { label: 'Active', value: stats.active, icon: 'user-check', href: '/users' },
-      { label: 'Inactive', value: stats.inactive, icon: 'user-slash', red: true, href: '/users' },
-      { label: 'Roles', value: stats.roles, icon: 'user-shield', href: '/roles' },
-    ] as card)
-      <div class="column is-6-tablet is-3-desktop">
-        <div class="box stat">
-          <span class="stat-icon {{ card.red ? 'is-red' : '' }}"><i class="fas fa-{{ card.icon }}"></i></span>
-          <div>
-            <div class="stat-value">{{ card.value }}</div>
-            <div class="stat-label">{{ card.label }}</div>
-          </div>
-        </div>
+@section('content')
+  @js
+    // Column chart config for megh-ui-charts.js, read from the <script type="application/json"> below.
+    const signupChart = {
+      type: 'column',
+      labels: stats.signups.map((d) => d.label),
+      series: [{ name: 'Sign-ups', values: stats.signups.map((d) => d.count), slot: 1 }],
+      height: 220,
+    };
+    const cards = [
+      { label: 'Total users', value: stats.total, icon: 'users', tone: '' },
+      { label: 'Active', value: stats.active, icon: 'check-circle', tone: 'is-green' },
+      { label: 'Inactive', value: stats.inactive, icon: 'x-circle', tone: 'is-red' },
+      { label: 'Roles', value: stats.roles, icon: 'shield', tone: '' },
+    ];
+  @endjs
+
+  <div class="m-page-header">
+    <div>
+      <h1 class="m-page-title">Hello, {{ auth.user.name }}</h1>
+      <p class="m-page-subtitle">Here's what's happening with your users.</p>
+    </div>
+  </div>
+
+  <div class="m-grid m-grid-12">
+    @foreach(cards as card)
+      <div class="m-card m-stat m-span-12 m-span-md-6 m-span-lg-3">
+        <span class="m-stat-icon {{ card.tone }}"><svg class="m-icon"><use href="#i-{{ card.icon }}"/></svg></span>
+        <div><div class="m-stat-value">{{ card.value }}</div><div class="m-stat-label">{{ card.label }}</div></div>
       </div>
     @endforeach
-  </div>
 
-  <div class="columns is-multiline">
-    <div class="column is-12-tablet is-6-desktop">
-      <div class="box card-tile">
-        <h2>Sign-ups, last 14 days</h2>
-        <div class="bars">
-          @foreach(stats.signups as day)
-            <div class="bar" title="{{ day.label }}: {{ day.count }}">
-              <span class="bar-count">{{ day.count || '' }}</span>
-              <div class="bar-fill" style="height: {{ Math.max(day.percent, 2) }}%"></div>
-              <span class="bar-label">{{ loop.even ? day.label : '' }}</span>
+    <div class="m-card m-card-body m-span-12 m-span-lg-6">
+      <figure class="m-chart m-m-0" data-chart>
+        <figcaption class="m-chart-head"><h3 class="m-chart-title">Sign-ups, last 14 days</h3></figcaption>
+        <script type="application/json">@json(signupChart)</script>
+      </figure>
+    </div>
+
+    <div class="m-card m-span-12 m-span-md-6 m-span-lg-3">
+      <div class="m-card-header"><h3>Users by role</h3></div>
+      <div class="m-card-body">
+        <div class="m-hbars">
+          @foreach(stats.perRole as role)
+            <div class="m-hbar">
+              <span class="m-hbar-label">{{ role.name }}</span>
+              <span class="m-hbar-track"><span class="m-hbar-fill" style="width: {{ Math.round(role.users_count / Math.max(stats.total, 1) * 100) }}%"></span></span>
+              <span class="m-hbar-value">{{ role.users_count }}</span>
             </div>
           @endforeach
         </div>
       </div>
+      @can('roles.manage')
+        <div class="m-card-footer"><a href="/roles">Manage roles</a></div>
+      @endcan
     </div>
 
-    <div class="column is-6-tablet is-3-desktop">
-      <div class="box card-tile">
-        <h2>Users by role</h2>
-        @foreach(stats.perRole as role)
-
-          <div class="mb-3">
-            <div class="is-flex is-justify-content-space-between">
-              <span>{{ role.name }}</span><span class="muted">{{ role.users_count }}</span>
-            </div>
-            <progress class="progress is-small is-brand" value="{{ role.users_count }}"
-              max="{{ Math.max(stats.total, 1) }}"></progress>
-          </div>
-        @endforeach
-        @can('roles.manage')
-          <div class="card-tile-footer"><a href="/roles">Manage roles</a></div>
-        @endcan
-      </div>
-    </div>
-
-    <div class="column is-6-tablet is-3-desktop">
-      <div class="box card-tile">
-        <h2>Your account</h2>
-        <div class="is-flex is-align-items-center mb-3">
-          <span class="avatar mr-3">{{ initials(auth.user.name) }}</span>
-          <div>
-            <div class="has-text-weight-bold">{{ auth.user.name }}</div>
-            <div class="muted is-size-7">{{ auth.user.email }}</div>
+    <div class="m-card m-span-12 m-span-md-6 m-span-lg-3">
+      <div class="m-card-header"><h3>Your account</h3></div>
+      <div class="m-card-body m-stack">
+        <div class="m-row">
+          <span class="m-avatar">{{ initials(auth.user.name) }}</span>
+          <div class="m-min-w-0">
+            <div class="m-truncate"><strong>{{ auth.user.name }}</strong></div>
+            <div class="m-muted m-text-sm m-truncate">{{ auth.user.email }}</div>
           </div>
         </div>
-        <div class="tags">
-          @foreach(auth.user.roles as role)<span class="tag is-brand">{{ role.name }}</span>@endforeach
+        <div class="m-row m-flex-wrap m-gap-1">
+          @foreach(auth.user.roles as role)<span class="m-badge m-badge-brand">{{ role.name }}</span>@endforeach
         </div>
-        <p class="muted is-size-7">Last sign-in: {{ formatDate(auth.user.last_login_at) }}</p>
-        <div class="card-tile-footer"><a href="/profile">Edit your profile</a></div>
+        <p class="m-muted m-text-sm m-m-0">Last sign-in: {{ formatDate(auth.user.last_login_at) }}</p>
       </div>
+      <div class="m-card-footer"><a href="/profile">Edit your profile</a></div>
     </div>
-  </div>
 
-  <div class="box card-tile">
-    <h2>Newest users</h2>
-    <div class="table-container">
-      <table class="table is-fullwidth is-hoverable">
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Email</th>
-            <th>Roles</th>
-            <th>Joined</th>
-          </tr>
-        </thead>
-        <tbody>
-          @foreach(stats.recent as user)
-            <tr>
-              <td>
-                <span class="is-flex is-align-items-center">
-                  <span class="avatar mr-2">{{ initials(user.name) }}</span>{{ user.name }}
-                  @if(loop.first)<span class="tag is-accent ml-2">New</span>@endif
-                </span>
-              </td>
-              <td>{{ user.email }}</td>
-              <td>@foreach(user.roles as role)<span class="tag is-brand mr-1">{{ role.name }}</span>@endforeach</td>
-              <td class="muted">{{ formatDate(user.created_at) }}</td>
-            </tr>
-          @endforeach
-        </tbody>
-      </table>
+    <div class="m-card m-span-12">
+      <div class="m-card-header"><h3>Newest users</h3></div>
+      <div class="m-table-wrap">
+        <table class="m-table">
+          <thead><tr><th>Name</th><th>Email</th><th>Roles</th><th>Joined</th></tr></thead>
+          <tbody>
+            @foreach(stats.recent as user)
+              <tr>
+                <td>
+                  <span class="m-row m-gap-2">
+                    <span class="m-avatar m-avatar-sm">{{ initials(user.name) }}</span>{{ user.name }}
+                    @if(loop.first)<span class="m-badge m-badge-accent">New</span>@endif
+                  </span>
+                </td>
+                <td>{{ user.email }}</td>
+                <td>@foreach(user.roles as role)<span class="m-badge m-badge-brand">{{ role.name }}</span> @endforeach</td>
+                <td class="m-muted">{{ formatDate(user.created_at) }}</td>
+              </tr>
+            @endforeach
+          </tbody>
+        </table>
+      </div>
+      @can('users.view')
+        <div class="m-card-footer"><a href="/users">See all users</a></div>
+      @endcan
     </div>
-    @can('users.view')
-      <div class="card-tile-footer"><a href="/users">See all users</a></div>
-    @endcan
   </div>
 @endsection

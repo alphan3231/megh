@@ -22,5 +22,7 @@ export class RoleAuthorization {
     if (!user) throw HttpExceptions.unauthorized("Please log in.");
     if (options?.roles?.length && !hasRole(user, ...options.roles)) return false;
     if (options?.permissions?.length && !hasPermission(user, ...options.permissions)) return false;
+    // Only an explicit `true` lets the request through; anything else is 403.
+    return true;
   }
 }

@@ -3,83 +3,67 @@
 @section('title', 'Users')
 
 @section('content')
-  <div class="level">
-    <div class="level-left">
-      <div>
-        <h1 class="page-title">Users</h1>
-        <p class="page-subtitle">{{ page.meta.total }} {{ page.meta.total === 1 ? 'user' : 'users' }}</p>
-      </div>
+  <div class="m-page-header">
+    <div>
+      <h1 class="m-page-title">Users</h1>
+      <p class="m-page-subtitle">{{ page.meta.total }} {{ page.meta.total === 1 ? 'user' : 'users' }}</p>
     </div>
-    <div class="level-right">
-      @can('users.create')
-        <a href="/users/create" class="button is-primary">
-          <span class="icon"><i class="fas fa-plus"></i></span><span>New user</span>
-        </a>
-      @endcan
-    </div>
+    @can('users.create')
+      <a href="/users/create" class="m-btn m-btn-primary"><svg class="m-icon"><use href="#i-plus"/></svg> New user</a>
+    @endcan
   </div>
 
-  <form method="get" action="/users" class="box">
-    <div class="field has-addons">
-      <div class="control is-expanded has-icons-left">
-        <input class="input" type="search" name="q" value="{{ filters.q }}" placeholder="Search by name or email">
-        <span class="icon is-left"><i class="fas fa-magnifying-glass"></i></span>
+  <div class="m-card">
+    <form method="get" action="/users" class="m-toolbar m-card-body">
+      <div class="m-input-icon m-grow">
+        <svg class="m-icon"><use href="#i-search"/></svg>
+        <input class="m-input" type="search" name="q" value="{{ filters.q }}" placeholder="Search by name or email" aria-label="Search">
       </div>
-      <div class="control">
-        <div class="select">
-          <select name="role">
-            <option value="">All roles</option>
-            @foreach(roles as role)
-              <option value="{{ role.slug }}" @if(filters.role === role.slug) selected @endif>{{ role.name }}</option>
-            @endforeach
-          </select>
-        </div>
-      </div>
-      <div class="control"><button class="button is-primary">Filter</button></div>
+      <select class="m-select" name="role" aria-label="Role" style="width:auto">
+        <option value="">All roles</option>
+        @foreach(roles as role)
+          <option value="{{ role.slug }}" @if(filters.role === role.slug) selected @endif>{{ role.name }}</option>
+        @endforeach
+      </select>
+      <button class="m-btn m-btn-primary" type="submit"><svg class="m-icon"><use href="#i-filter"/></svg> Filter</button>
       @if(filters.q || filters.role)
-        <div class="control"><a href="/users" class="button">Clear</a></div>
+        <a href="/users" class="m-btn m-btn-ghost">Clear</a>
       @endif
-    </div>
-  </form>
+    </form>
 
-  <div class="box">
-    <div class="table-container">
-      <table class="table is-fullwidth is-hoverable">
+    <div class="m-table-wrap">
+      <table class="m-table">
         <thead>
           <tr><th>Name</th><th>Email</th><th>Roles</th><th>Status</th><th>Last sign-in</th><th></th></tr>
         </thead>
         <tbody>
           @foreach(page.data as user)
             <tr>
-              <td>
-                <span class="is-flex is-align-items-center">
-                  <span class="avatar mr-2">{{ initials(user.name) }}</span>{{ user.name }}
-                </span>
-              </td>
+              <td><span class="m-row m-gap-2 m-row-nowrap"><span class="m-avatar m-avatar-sm">{{ initials(user.name) }}</span>{{ user.name }}</span></td>
               <td>{{ user.email }}</td>
               <td>
                 @foreach(user.roles as role)
-                  <span class="tag {{ role.slug === 'admin' ? 'is-accent' : 'is-brand' }} mr-1">{{ role.name }}</span>
+                  <span class="m-badge {{ role.slug === 'admin' ? 'm-badge-accent' : 'm-badge-brand' }}">{{ role.name }}</span>
                 @endforeach
               </td>
               <td>
                 @if(user.is_active)
-                  <span class="has-text-success has-text-weight-bold">Active</span>
+                  <span class="m-badge m-badge-success"><span class="m-dot"></span> Active</span>
                 @else
-                  <span class="has-text-danger has-text-weight-bold">Inactive</span>
+                  <span class="m-badge m-badge-danger"><span class="m-dot"></span> Inactive</span>
                 @endif
               </td>
-              <td class="muted">{{ formatDate(user.last_login_at) }}</td>
+              <td class="m-muted">{{ formatDate(user.last_login_at) }}</td>
               <td>
                 @can('users.update')
-                  <div class="buttons is-right is-flex-wrap-nowrap">
-                    <a href="/users/{{ user.id }}/edit" class="button is-small">Edit</a>
+                  <div class="m-row m-row-end m-row-nowrap m-gap-1">
+                    <a href="/users/{{ user.id }}/edit" class="m-btn m-btn-sm"><svg class="m-icon"><use href="#i-edit"/></svg> Edit</a>
                     @can('delete-user', user)
                       <form method="post" action="/users/{{ user.id }}"
                         data-confirm="Delete {{ user.name }}? This cannot be undone.">
                         @method('DELETE')
-                        <button class="button is-small is-danger is-light" aria-label="Delete {{ user.name }}">
-                          <i class="fas fa-trash"></i>
+                        <button class="m-btn m-btn-sm m-btn-icon m-btn-danger-light" type="submit" aria-label="Delete {{ user.name }}">
+                          <svg class="m-icon"><use href="#i-trash"/></svg>
                         </button>
                       </form>
                     @endcan
@@ -88,14 +72,19 @@
               </td>
             </tr>
           @endforeach
+          @if(page.data.length === 0)
+            <tr><td colspan="6" class="m-table-state">No users match.</td></tr>
+          @endif
         </tbody>
       </table>
     </div>
 
-    @if(page.data.length === 0)
-      <p class="has-text-centered muted py-5">No users match.</p>
+    @if(page.meta.lastPage > 1)
+      <div class="m-card-footer">
+        <span class="m-muted m-text-sm">Page {{ page.meta.page }} of {{ page.meta.lastPage }}</span>
+        <span class="m-spacer"></span>
+        @include('partials.pagination', { meta: page.meta, query: filters })
+      </div>
     @endif
-
-    @include('partials.pagination', { meta: page.meta, query: filters })
   </div>
 @endsection

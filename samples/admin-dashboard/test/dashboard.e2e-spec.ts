@@ -62,10 +62,10 @@ describe("authentication", () => {
     expect(login.location).toBe("/users");
   });
 
-  it("renders the login page with Bulma", async () => {
+  it("renders the login page with the Megh UI kit", async () => {
     const res = await browser().get("/login");
     expect(res.status).toBe(200);
-    expect(res.html).toContain("bulma");
+    expect(res.html).toContain("/static/css/megh-ui-future.css");
     expect(res.html).toContain('name="email"');
   });
 
@@ -315,7 +315,14 @@ describe("permissions", () => {
 
 describe("theme and layout", () => {
   it("serves the logo, stylesheet and theme script to guests", async () => {
-    for (const url of ["/static/megh-logo.svg", "/static/css/app.css", "/static/js/app.js"]) {
+    for (const url of [
+      "/static/megh-logo.svg",
+      "/static/css/megh-ui-future.css",
+      "/static/css/app.css",
+      "/static/js/megh-ui-future.js",
+      "/static/js/megh-ui-charts.js",
+      "/static/js/app.js",
+    ]) {
       const res = await app.inject({ method: "GET", url });
       expect(res.statusCode, url).toBe(200);
     }
@@ -324,15 +331,15 @@ describe("theme and layout", () => {
   it("has the theme toggle on every page and applies the saved theme early", async () => {
     const login = await browser().get("/login");
     expect(login.html).toContain("data-theme-toggle");
-    expect(login.html).toContain("localStorage.getItem('theme')");
+    expect(login.html).toContain("localStorage.getItem('megh-ui-future-theme')");
   });
 
   it("shows the admin sidebar links only to those allowed", async () => {
     const admin = browser();
     await admin.login("admin@example.com");
     const page = await admin.get("/users");
-    expect(page.html).toContain('class="sidebar"');
-    expect(page.html).toMatch(/href="\/users" class="sidebar-link is-active"/);
+    expect(page.html).toContain('class="m-sidebar m-sidebar-offcanvas"');
+    expect(page.html).toMatch(/href="\/users" class="m-sidebar-link is-active"/);
     expect(page.html).toContain('href="/roles"');
 
     const editor = browser();

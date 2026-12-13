@@ -25,7 +25,7 @@ features:
     link: /core-concept/controller
     linkText: Explore the basics
   - title: Full-stack with Views & Inertia
-    details: Render Vista server templates or ship Vue, React and Svelte single-page apps with Inertia.js and Vite hot module replacement.
+    details: Render Megh Template server views or ship Vue, React and Svelte single-page apps with Inertia.js and Vite hot module replacement.
     link: /advanced/inertia
     linkText: Build full-stack
   - title: MeghORM & database tooling
@@ -157,7 +157,7 @@ export class UsersPageController {
     });
   }
 
-  // Server-rendered Vista template (views/users/profile.megh.html)
+  // Server-rendered Megh Template view (views/users/profile.megh.html)
   @Get('/:id/profile')
   profile(@Param('id') id: number) {
     return Results.View('users.profile', { user: this.users.find(id) });

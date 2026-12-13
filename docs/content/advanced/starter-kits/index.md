@@ -1,6 +1,6 @@
 ---
 title: Starter Kits
-description: Pair Megh with Angular/Analog, Next.js, Nuxt, Vue, React, Svelte or server-rendered Vista views.
+description: Pair Megh with Angular/Analog, Next.js, Nuxt, Vue, React, Svelte or server-rendered Megh Template views.
 ---
 
 # Starter Kits
@@ -28,7 +28,7 @@ or a **decoupled** API + frontend setup:
 | **Vue** | Integrated (Inertia CLI) or Decoupled SPA | `npx @meghjs/cli new myapp --inertia` | [Megh with Vue](/advanced/starter-kits/vue) |
 | **React** | Integrated (Inertia CLI), `@react` islands, or SPA | `npx @meghjs/cli new myapp --inertia react` | [Megh with React](/advanced/starter-kits/react) |
 | **Svelte** | Integrated (Inertia CLI) or SvelteKit | `npx @meghjs/cli new myapp --inertia svelte` | [Megh with Svelte](/advanced/starter-kits/svelte) |
-| **Vista Views** | Integrated (server-rendered HTML) | `npx @meghjs/cli new myapp --mvc` | [Views (Vista)](/advanced/views) |
+| **Megh Template** | Integrated (server-rendered HTML) | `npx @meghjs/cli new myapp --mvc` | [Megh Template](/advanced/views) |
 
 ## Shared backend checklist for decoupled frontends
 

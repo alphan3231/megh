@@ -205,7 +205,7 @@ Once `authenticate()` resolves a user, it is available in four places:
    `requestContext.user`) are populated before feature, controller, route, and
    `{ afterAuth: true }` global middlewares run.
 
-4. **[Vista views](/advanced/views):** `@auth` … `@else` … `@endauth` and
+4. **[Megh Template views](/advanced/views):** `@auth` … `@else` … `@endauth` and
    `@guest` … `@endguest`.
 
 ## Skipping authentication on public routes

@@ -1,7 +1,11 @@
-# Megh Templates for VS Code
+# MeghJs for VS Code
 
-Highlighting, completion, hover, formatting and validation for Megh view
-templates (`*.megh.html`, see [Views](https://meghjs.github.io/advanced/views)).
+Highlighting, completion, hover, formatting and validation for Megh Template
+files (`*.megh.html`, see [Megh Template](https://meghjs.github.io/advanced/views)).
+
+Install it from the
+[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=TareqHossain.megh-view),
+or run `code --install-extension TareqHossain.megh-view`.
 
 ## Features
 
@@ -65,12 +69,12 @@ folding for block directives, and snippets (`@ifelse`, `@extends` page,
 Open this folder in VS Code and press `F5`. A second window opens on
 `.internal/view-demo` with the extension loaded; open any file under `views/`.
 
-## Install
+## Install from source
 
 ```sh
 npm install
-npm run package                      # writes megh-templates-0.1.0.vsix
-code --install-extension megh-templates-0.1.0.vsix
+npm run package                      # writes megh-view-<version>.vsix
+code --install-extension megh-view-0.1.0.vsix
 ```
 
 ## Develop

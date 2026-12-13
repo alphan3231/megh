@@ -1,29 +1,36 @@
 {{-- Each link shows when the user has its permission (src/auth/permissions.ts). --}}
-<aside class="sidebar">
-  <p class="sidebar-label">General</p>
-  <a href="/dashboard" class="sidebar-link {{ active === 'dashboard' ? 'is-active' : '' }}">
-    <i class="fas fa-gauge fa-fw"></i> Dashboard
-  </a>
-  <a href="/profile" class="sidebar-link {{ active === 'profile' ? 'is-active' : '' }}">
-    <i class="fas fa-user fa-fw"></i> Your profile
-  </a>
+<aside class="m-sidebar m-sidebar-offcanvas" id="app-sidebar" data-remember aria-label="Main">
+  <nav class="m-sidebar-nav">
+    <p class="m-sidebar-label">General</p>
+    <a href="/dashboard" class="m-sidebar-link {{ active === 'dashboard' ? 'is-active' : '' }}">
+      <svg class="m-icon"><use href="#i-dashboard"/></svg> <span class="m-sidebar-text">Dashboard</span>
+    </a>
+    <a href="/profile" class="m-sidebar-link {{ active === 'profile' ? 'is-active' : '' }}">
+      <svg class="m-icon"><use href="#i-user"/></svg> <span class="m-sidebar-text">Your profile</span>
+    </a>
 
-  @if(auth.can('users.view', 'roles.manage', 'permissions.manage'))
-    <p class="sidebar-label">Administration</p>
-  @endif
-  @can('users.view')
-    <a href="/users" class="sidebar-link {{ active === 'users' ? 'is-active' : '' }}">
-      <i class="fas fa-users fa-fw"></i> Users
-    </a>
-  @endcan
-  @can('roles.manage')
-    <a href="/roles" class="sidebar-link {{ active === 'roles' ? 'is-active' : '' }}">
-      <i class="fas fa-user-shield fa-fw"></i> Roles
-    </a>
-  @endcan
-  @can('permissions.manage')
-    <a href="/permissions" class="sidebar-link {{ active === 'permissions' ? 'is-active' : '' }}">
-      <i class="fas fa-key fa-fw"></i> Permissions
-    </a>
-  @endcan
+    @if(auth.can('users.view', 'roles.manage', 'permissions.manage'))
+      <p class="m-sidebar-label">Administration</p>
+    @endif
+    @can('users.view')
+      <a href="/users" class="m-sidebar-link {{ active === 'users' ? 'is-active' : '' }}">
+        <svg class="m-icon"><use href="#i-users"/></svg> <span class="m-sidebar-text">Users</span>
+      </a>
+    @endcan
+    @can('roles.manage')
+      <a href="/roles" class="m-sidebar-link {{ active === 'roles' ? 'is-active' : '' }}">
+        <svg class="m-icon"><use href="#i-shield"/></svg> <span class="m-sidebar-text">Roles</span>
+      </a>
+    @endcan
+    @can('permissions.manage')
+      <a href="/permissions" class="m-sidebar-link {{ active === 'permissions' ? 'is-active' : '' }}">
+        <svg class="m-icon"><use href="#i-key"/></svg> <span class="m-sidebar-text">Permissions</span>
+      </a>
+    @endcan
+  </nav>
+  <div class="m-sidebar-footer">
+    <button class="m-sidebar-collapse" type="button" data-sidebar-collapse="app-sidebar" aria-expanded="true" aria-label="Collapse sidebar">
+      <svg class="m-icon"><use href="#i-chevrons-left"/></svg> <span class="m-sidebar-text">Collapse</span>
+    </button>
+  </div>
 </aside>

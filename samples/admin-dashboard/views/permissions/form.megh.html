@@ -4,25 +4,19 @@
 @section('title', permission ? 'Edit ' + permission.name : 'New permission')
 
 @section('content')
-  <nav class="breadcrumb" aria-label="breadcrumbs">
-    <ul>
-      <li><a href="/permissions">Permissions</a></li>
-      <li class="is-active"><a aria-current="page">{{ permission ? permission.name : 'New permission' }}</a></li>
-    </ul>
-  </nav>
+  <div class="m-page-narrow">
+    <nav class="m-breadcrumb m-mb-1"><a href="/permissions">Permissions</a><span class="m-sep">/</span><span class="m-current">{{ permission ? permission.name : 'New permission' }}</span></nav>
+    <div class="m-page-header">
+      <h1 class="m-page-title">{{ permission ? 'Edit permission' : 'New permission' }}</h1>
+    </div>
 
-  <div class="box" style="max-width: 640px">
-    <h1 class="page-title mb-4">{{ permission ? 'Edit permission' : 'New permission' }}</h1>
-
-    @if(isSystem)
-      <div class="notification is-success">
-        The app checks this permission by its slug, so only the name and description can change.
-      </div>
-    @endif
-
-    <form method="post" action="{{ permission ? '/permissions/' + permission.id : '/permissions' }}">
+    <form class="m-card m-card-body m-stack" method="post" action="{{ permission ? '/permissions/' + permission.id : '/permissions' }}">
       @if(permission)
         @method('PUT')
+      @endif
+
+      @if(isSystem)
+        <div class="m-alert m-alert-info"><svg class="m-icon"><use href="#i-lock"/></svg><div>The app checks this permission by its slug, so only the name and description can change.</div></div>
       @endif
 
       <x-field name="name" label="Name" icon="tag" placeholder="e.g. Export reports"
@@ -31,18 +25,16 @@
         help="The part before the dot groups it. Routes and views check it by this slug."
         :value="form.old('slug', permission?.slug)" :error="form.error('slug')" />
 
-      <div class="field">
-        <label class="label" for="description">Description</label>
-        <div class="control">
-          <textarea class="textarea {{ form.invalid('description') }}" id="description" name="description"
-            rows="3">{{ form.old('description', permission?.description ?? '') }}</textarea>
-        </div>
-        @if(form.error('description'))<p class="help is-danger">{{ form.error('description') }}</p>@endif
+      <div class="m-field">
+        <label class="m-label" for="description">Description</label>
+        <textarea class="m-textarea {{ form.invalid('description') }}" id="description" name="description"
+          rows="3">{{ form.old('description', permission?.description ?? '') }}</textarea>
+        @if(form.error('description'))<span class="m-help is-danger">{{ form.error('description') }}</span>@endif
       </div>
 
-      <div class="buttons mt-5">
-        <button class="button is-primary">{{ permission ? 'Save changes' : 'Create permission' }}</button>
-        <a href="/permissions" class="button is-light">Cancel</a>
+      <div class="m-row">
+        <button class="m-btn m-btn-primary" type="submit">{{ permission ? 'Save changes' : 'Create permission' }}</button>
+        <a href="/permissions" class="m-btn m-btn-ghost">Cancel</a>
       </div>
     </form>
   </div>
