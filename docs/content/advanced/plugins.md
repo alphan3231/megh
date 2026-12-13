@@ -291,7 +291,7 @@ export type { RedisOptions } from './plugin';
   },
   "megh": { "plugin": "./dist/plugin.js" },
   "peerDependencies": {
-    "@meghjs/core": "^0.9.0",
+    "@meghjs/core": "^0.10.0",
     "redis": "^6.0.0"
   }
 }
@@ -571,4 +571,4 @@ const app = Megh.createApplication({
 - **Use Megh's error shape**, `{ code, status: 'Error', message }`.
 - **Type your methods** with `declare module '@meghjs/core'`, and return `this`.
 - **Declare `@meghjs/core` as a peer dependency** matching the Megh versions
-  you support, such as `^0.9.0`.
+  you support, such as `^0.10.0`.

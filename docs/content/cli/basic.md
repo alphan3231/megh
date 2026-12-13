@@ -90,7 +90,7 @@ confirmation. Generators that write tests also accept `--notest` (aliases:
 ## Version and info
 
 ```sh
-npx megh -v       # CLI version, e.g. 0.9.0 (also --version)
+npx megh -v       # CLI version, e.g. 0.10.0 (also --version)
 npx megh --info   # logo, CLI, Node.js and OS versions, and the project's Megh packages (also -i)
 ```
 
@@ -329,7 +329,7 @@ npx megh feature:list --json
 
 ```sh
 npx megh upgrade                 # to the latest release
-npx megh upgrade 0.9.0           # to a specific version
+npx megh upgrade 0.10.0          # to a specific version
 npx megh upgrade --tag next      # to the latest prerelease
 npx megh upgrade --dry-run       # preview diffs and install commands without writing
 ```
@@ -345,7 +345,7 @@ npx megh upgrade --dry-run       # preview diffs and install commands without wr
 
 | Option | Description |
 | --- | --- |
-| `[version]` | Target version, e.g. `0.9.0` or `0.10.0-next.1` |
+| `[version]` | Target version, e.g. `0.10.0` or `0.11.0-next.1` |
 | `--tag <tag>` | npm dist-tag: `latest` (default) or `next` |
 | `--dry-run` | Preview changes and install commands without modifying files |
 | `-f, --force` | Run even with uncommitted changes or outside git |

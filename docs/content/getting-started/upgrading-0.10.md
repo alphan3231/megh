@@ -12,6 +12,7 @@ npm i @meghjs/core@~0.10.0
 npm i @meghjs/orm@~0.10.0    # if you use the ORM: new in 0.10
 npm i -D @meghjs/cli@~0.10.0
 npm i @meghjs/ai@~0.10.0     # if you use @meghjs/ai
+npm i @meghjs/oauth@~0.10.0  # if you use social sign-in: new in 0.10
 ```
 
 0.10.0 has breaking changes. Read this page before upgrading, or let
@@ -235,3 +236,20 @@ app.useFastifyPlugin([etag, helmet]);
   `@Tool()` routes at `/mcp` with `app.useMcp()`, and `assistant` sets up the
   Megh MCP server for Claude Code, Cursor and VS Code. See
   [Application (`megh new`)](/cli/basic#application-megh-new).
+- **Social sign-in with `@meghjs/oauth`:** a new package for sign-in with
+  Google, GitHub, Microsoft, Apple, LinkedIn, Facebook, X and Discord, or any
+  OpenID Connect or OAuth 2.0 provider. It covers server-rendered apps,
+  single-page apps (one-time codes) and mobile apps (token sign-in), and links
+  several providers to one account. Install it with
+  `npm i @meghjs/oauth@~0.10.0`. See [Social Sign-in](/advanced/oauth).
+- **`megh sc:auth --social`:** scaffolds social sign-in next to JWT or API-key
+  auth, e.g. `npx megh sc:auth --strategy jwt --social google,github`. See
+  [Social Sign-in](/cli/scaffold/auth#social-sign-in).
+
+## Fixed
+
+- **`useSession()` reads form posts:** a plain `<form method="post">` sends
+  `application/x-www-form-urlencoded`, which was answered
+  `415 Unsupported Media Type` unless the app also called
+  `useMethodOverride()`. Apps with `useSession()` now parse it. A parser you
+  register yourself, such as `@fastify/formbody`, still takes precedence.
