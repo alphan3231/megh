@@ -4,8 +4,6 @@ Sign in with OAuth 2.0 and OpenID Connect providers in a
 [Megh](https://meghjs.github.io) app.
 It's a Megh plugin: install it and `app.useOAuth()` appears.
 
-> **Experimental.** The API may change before 1.0.
-
 ```sh
 npm install @meghjs/oauth
 ```
