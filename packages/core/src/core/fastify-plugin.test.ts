@@ -24,7 +24,7 @@ describe("Fastify instance", () => {
   });
 });
 
-describe("registerFastifyPlugin", () => {
+describe("useFastifyPlugin", () => {
   it("registers a callback plugin with its options", async () => {
     const plugin: FastifyPluginCallback<{ value: string }> = (
       fastify,
@@ -39,7 +39,7 @@ describe("registerFastifyPlugin", () => {
     (plugin as any)[Symbol.for("skip-override")] = true;
     const app = createApp();
     app.mapGet("/ping", () => "pong");
-    expect(app.registerFastifyPlugin(plugin, { value: "hi" })).toBe(app);
+    expect(app.useFastifyPlugin(plugin, { value: "hi" })).toBe(app);
 
     vi.spyOn(console, "log").mockImplementation(() => {});
     await app.run(0, { host: "127.0.0.1" });
@@ -60,7 +60,7 @@ describe("registerFastifyPlugin", () => {
     (plugin as any)[Symbol.for("skip-override")] = true;
     const app = createApp();
     app.mapGet("/late", () => "ok");
-    app.registerFastifyPlugin(plugin);
+    app.useFastifyPlugin(plugin);
 
     await app.run(0, { host: "127.0.0.1" });
     expect(seen).toContain("/late");
@@ -72,7 +72,7 @@ describe("registerFastifyPlugin", () => {
       fastify.get("/from-plugin", async () => "plugin");
     };
     app.onInit(() => {
-      app.registerFastifyPlugin(plugin);
+      app.useFastifyPlugin(plugin);
     });
 
     await app.run(0, { host: "127.0.0.1" });
@@ -80,10 +80,28 @@ describe("registerFastifyPlugin", () => {
     expect(res.body).toBe("plugin");
   });
 
+  it("loads an array of plugins in order", async () => {
+    const order: string[] = [];
+    const named = (name: string): FastifyPluginAsync => {
+      const plugin: FastifyPluginAsync = async (fastify) => {
+        order.push(name);
+        fastify.get(`/${name}`, async () => name);
+      };
+      return plugin;
+    };
+    const app = createApp();
+    expect(app.useFastifyPlugin([named("one"), named("two")])).toBe(app);
+
+    await app.run(0, { host: "127.0.0.1" });
+    expect(order).toEqual(["one", "two"]);
+    expect((await app.inject("/one")).body).toBe("one");
+    expect((await app.inject("/two")).body).toBe("two");
+  });
+
   it("throws once routes are mapped", async () => {
     const app = createApp();
     await app.run(0, { host: "127.0.0.1" });
-    expect(() => app.registerFastifyPlugin(async () => {})).toThrow(
+    expect(() => app.useFastifyPlugin(async () => {})).toThrow(
       /before run\(\) or inside an onInit\(\) hook/,
     );
   });

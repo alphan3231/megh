@@ -31,7 +31,8 @@ npx @meghjs/cli@latest upgrade
 `@meghjs/core` to `@meghjs/orm` and installs it
 ([below](#the-orm-is-its-own-package)), and tells you which messaging client
 to install if your app uses Redis or RabbitMQ
-([below](#messaging-drivers-are-optional)). Add `--dry-run` to see the
+([below](#messaging-drivers-are-optional)), and renames `registerFastifyPlugin()`
+([below](#registerfastifyplugin-is-now-usefastifyplugin)). Add `--dry-run` to see the
 changes first.
 :::
 
@@ -177,6 +178,22 @@ when called after routes are built: in an `onReady` hook or after `run()`.
 Before, they were silently ignored, so a late
 `useAuthorization(..., { default: 'authenticated' })` left every route public.
 Call them before `run()`, or in an `onInit` hook.
+
+## `registerFastifyPlugin()` is now `useFastifyPlugin()`
+
+**Affects you if** your app calls `app.registerFastifyPlugin()`. Rename it,
+or let `megh upgrade` do it; the arguments are the same. It also takes an array, to load several plugins
+in order:
+
+```ts
+// Before
+app.registerFastifyPlugin(etag);
+
+// After
+app.useFastifyPlugin(etag);
+app.useFastifyPlugin(etag, { weak: true });
+app.useFastifyPlugin([etag, helmet]);
+```
 
 ## Added
 
