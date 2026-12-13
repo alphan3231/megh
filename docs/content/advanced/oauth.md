@@ -21,10 +21,6 @@ It works for three kinds of app:
 | **Single-page app** (a separate frontend) | The callback hands the frontend a one-time code, which it trades for a JWT |
 | **Mobile app** | The provider's SDK signs in on the device; the app posts the token to your API |
 
-::: warning Experimental
-`@meghjs/oauth` is new in 0.10 and its API may change before 1.0.
-:::
-
 ```sh
 npm install @meghjs/oauth
 ```
