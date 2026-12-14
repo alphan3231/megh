@@ -3,6 +3,52 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.10.0-next.3](https://github.com/meghjs/megh/compare/v0.10.0-next.2...v0.10.0-next.3) (2026-12-12)
+
+### Features
+
+* **cli:** scaffold:auth --social for sign-in with Google, GitHub and others ([afd29be](https://github.com/meghjs/megh/commit/afd29befee01130116a22aeff64619001861c650))
+
+
+# [0.10.0-next.2](https://github.com/meghjs/megh/compare/v0.10.0-next.1...v0.10.0-next.2) (2026-12-12)
+
+* feat(core)!: load the Redis, RabbitMQ and BullMQ drivers as optional peers ([52f83b1](https://github.com/meghjs/megh/commit/52f83b1811becffe19bc9f51de04b7d9ca12bed7))
+
+### Features
+
+* **cli:** confirm megh new choices, ask the app type, add ai/mcp/assistant features ([9afe21d](https://github.com/meghjs/megh/commit/9afe21d38de8ef6786565c76cf336fb38bad6691))
+* **cli:** generate @meghjs/orm imports, migrate through it, and upgrade apps to 0.10 ([ac86cb0](https://github.com/meghjs/megh/commit/ac86cb0a16c0b63ef582d586f7d6e031a9920bfe))
+
+### BREAKING CHANGES
+
+* apps on the redis or rabbitmq transports must install
+  their driver: npm install bullmq @redis/client (redis), or
+  npm install amqplib (rabbitmq). Without it, using the transport throws an
+  error naming the install command.
+
+
+
+# [0.10.0-next.1](https://github.com/meghjs/megh/compare/v0.10.0-next.0...v0.10.0-next.1) (2026-12-11)
+
+### Bug Fixes
+
+* load ESM user modules once and explain ESM setup problems ([bb24be6](https://github.com/meghjs/megh/commit/bb24be6f37c4278880ce4f57b9de8230f0654726))
+
+### Features
+
+* add ESM and CommonJS support with module choice in megh new ([99dc51a](https://github.com/meghjs/megh/commit/99dc51a70bd2c4a2b906deeab3325ad1de54f6f7))
+* add Kafka messaging transport ([2517d2b](https://github.com/meghjs/megh/commit/2517d2b57379944c752a2b79eb1ab53d477af34e))
+
+
+
+# [0.10.0-next.0](https://github.com/meghjs/megh/compare/v0.9.0...v0.10.0-next.0) (2026-12-11)
+
+### Features
+
+* update auth model, gates, CLI templates, and docs ([78a9bbf](https://github.com/meghjs/megh/commit/78a9bbf803c5daeafa8b410d19b291069842683a))
+
+
+
 # [0.9.0](https://github.com/meghjs/megh/compare/v0.9.0-next.0...v0.9.0) (2026-12-10)
 
 **Note:** Version bump only for package @meghjs/cli

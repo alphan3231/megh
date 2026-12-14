@@ -4,7 +4,7 @@ layout: home
 hero:
   name: MEGH
   text: TypeScript-first full-stack web framework built on Fastify
-  tagline: Decorator-based routing, dependency injection, validation, an ORM and OpenAPI docs on the server; server-rendered views or Vue, React and Svelte pages with Inertia in the browser. With minimal boilerplate.
+  tagline: Decorator-based routing, dependency injection, validation, an ORM, social sign-in and OpenAPI docs on the server; server-rendered views or Vue, React and Svelte pages with Inertia in the browser. With minimal boilerplate.
   image:
     src: /megh-logo.svg
     alt: Megh
@@ -25,7 +25,7 @@ features:
     link: /core-concept/controller
     linkText: Explore the basics
   - title: Full-stack with Views & Inertia
-    details: Render Vista server templates or ship Vue, React and Svelte single-page apps with Inertia.js and Vite hot module replacement.
+    details: Render Megh Template server views or ship Vue, React and Svelte single-page apps with Inertia.js and Vite hot module replacement.
     link: /advanced/inertia
     linkText: Build full-stack
   - title: MeghORM & database tooling
@@ -37,9 +37,9 @@ features:
     link: /advanced/messaging
     linkText: Background work
   - title: Secure & observable
-    details: Deny-by-default authorization, sessions, password hashing, cloud storage disks, OpenTelemetry tracing and live request waterfalls in megh monit.
-    link: /advanced/monitoring
-    linkText: Operations & security
+    details: Deny-by-default authorization, sessions, social sign-in with Google, GitHub, Apple or any OpenID Connect provider, password hashing, OpenTelemetry tracing and live request waterfalls in megh monit.
+    link: /core-concept/authentication
+    linkText: Security & operations
   - title: Built for AI & coding agents
     details: Expose routes as guarded LLM tools with @Tool, run durable @Agent loops on queues, and connect Claude Code, Cursor or VS Code via the Megh MCP server.
     link: /ai/mcp
@@ -48,7 +48,7 @@ features:
 
 ## Create an app in seconds
 
-Megh requires **Node.js 22 or newer**. Scaffold an API, an Inertia SPA or a server-rendered app with the CLI:
+Megh needs **Node.js 22 or newer**. Scaffold an API, an Inertia SPA or a server-rendered app:
 
 ::: code-group
 ```sh [REST API]
@@ -70,6 +70,14 @@ cd myapp
 npm run start:dev
 ```
 :::
+
+## The Megh ecosystem
+
+One framework at the centre, plugins you install when you need them, and
+tooling for you and your coding agent. Every package shares one version and
+one DI container.
+
+<MeghEcosystem />
 
 ## See it in code
 
@@ -157,10 +165,42 @@ export class UsersPageController {
     });
   }
 
-  // Server-rendered Vista template (views/users/profile.megh.html)
+  // Server-rendered Megh Template view (views/users/profile.megh.html)
   @Get('/:id/profile')
   profile(@Param('id') id: number) {
     return Results.View('users.profile', { user: this.users.find(id) });
+  }
+}
+```
+
+```ts [Social Sign-in]
+import { Controller, Get, MeghSession, Param, Results, Session } from '@meghjs/core';
+import { OAuthManager, github, google } from '@meghjs/oauth';
+import { UsersService } from '../services/users.service';
+
+// app.ts
+app.useSession({ loginPath: '/login' });
+app.useOAuth({ providers: { github: github(), google: google() } });
+
+@Controller('/auth')
+export class AuthController {
+  constructor(
+    private readonly oauth: OAuthManager,
+    private readonly users: UsersService,
+  ) {}
+
+  // <a href="/auth/github">Continue with GitHub</a>
+  @Get('/:provider')
+  signIn(@Param('provider') provider: string) {
+    return this.oauth.redirect(provider);
+  }
+
+  @Get('/:provider/callback')
+  async callback(@Param('provider') provider: string, @Session() session: MeghSession) {
+    const { profile } = await this.oauth.callback(provider); // same shape for every provider
+    const user = await this.users.findOrCreate(profile);
+    session.regenerate().set('userId', user.id);
+    return Results.Redirect('/');
   }
 }
 ```
@@ -215,18 +255,22 @@ export class SupportTriageAgent extends MeghAgent<{ ticketId: string }> {}
 ```
 :::
 
+Want to see a whole app? The [examples](/examples) cover an admin dashboard, an Inertia app with Angular, social sign-in, a blog on MeghORM and a multi-process shop.
+
 Growing beyond a handful of controllers? Group routes, middleware, tasks and health checks into [Features](/core-concept/features) with `Megh.createFeature()`, or scaffold complete domains and auth with the [CLI](/cli/scaffold/).
 
 ## Packages
 
-Install only what your app uses — core integrations like OpenAPI, CORS, uploads, Redis, Socket.IO and database drivers are optional.
+Install only what your app uses. The ORM and social sign-in are their own packages, and integrations such as OpenAPI, CORS, uploads, Socket.IO, database drivers and the Redis, RabbitMQ and Kafka clients are optional installs.
 
 | Package | Purpose | Docs |
 | --- | --- | --- |
-| `@meghjs/core` | The framework: routing, DI, validation, MeghORM, views, Inertia, queues, messaging, mail and monitoring | [Introduction](/getting-started/introduction) |
+| `@meghjs/core` | The framework: routing, DI, validation, auth, views, Inertia, queues, messaging, mail and monitoring | [Introduction](/getting-started/introduction) |
+| `@meghjs/orm` | MeghORM on [Kysely](https://kysely.dev): models, relations, migrations, seeders and factories | [MeghORM](/advanced/orm) |
+| `@meghjs/oauth` | Social sign-in with OAuth 2.0 and OpenID Connect providers, for server-rendered, single-page and mobile apps | [Social Sign-in](/advanced/oauth) |
 | `@meghjs/cli` | Project creation, dev server, dedicated workers, migrations, generators and scaffolding | [CLI](/cli/basic) |
 | `@meghjs/ai` | Expose routes as guarded LLM `@Tool`s and run durable `@Agent` loops on queues | [LLM Tools](/ai/tools) · [Agents](/ai/agents) |
 | `@meghjs/mcp` | MCP server for Claude Code, Cursor and VS Code with live docs and project tools | [MCP Server](/ai/mcp) |
 | `@meghjs/data` | Optional TypeORM and Knex database integrations | [TypeORM & Knex](/advanced/database) |
 
-Upgrading from 0.8? Read [Upgrading to 0.9](/getting-started/upgrading-0.9). Coming from Avleon? See [Moving from Avleon](/getting-started/upgrading-megh).
+Upgrading from 0.9? Read [Upgrading to 0.10](/getting-started/upgrading-0.10). Coming from Avleon? See [Moving from Avleon](/getting-started/upgrading-megh).

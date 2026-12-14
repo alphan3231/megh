@@ -1,0 +1,21 @@
+{{-- Page links that keep the current filters: @include('partials.pagination', { meta, query }) --}}
+@if(meta.lastPage > 1)
+  @js
+    const link = (n) => '?' + new URLSearchParams({ ...query, page: String(n) }).toString();
+  @endjs
+  <nav class="m-pagination" aria-label="Pages">
+    @if(meta.prev)
+      <a href="{{ link(meta.prev) }}" aria-label="Previous page">‹</a>
+    @else
+      <a class="is-disabled" aria-disabled="true" aria-label="Previous page">‹</a>
+    @endif
+    @for(let n = 1; n <= meta.lastPage; n++)
+      <a class="{{ n === meta.page ? 'is-current' : '' }}" href="{{ link(n) }}" @if(n === meta.page) aria-current="page" @endif>{{ n }}</a>
+    @endfor
+    @if(meta.next)
+      <a href="{{ link(meta.next) }}" aria-label="Next page">›</a>
+    @else
+      <a class="is-disabled" aria-disabled="true" aria-label="Next page">›</a>
+    @endif
+  </nav>
+@endif

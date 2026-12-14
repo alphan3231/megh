@@ -42,7 +42,7 @@ npm i -g @meghjs/cli
 | `make:agent <name>` | `m:agent` | Create an `@Agent` in `src/agents/` (`--provider`, `--model`, `--tags`, `--queue`) |
 | `make:dto <name>` | `m:dto` | Create a DTO in `src/dtos/` |
 | `make:class <name>` | `m:cls` | Create a plain class in `src/classes/` |
-| `make:view <name>` | `m:v` | Create a Vista `.megh.html` view (or `-c` component) in `views/` |
+| `make:view <name>` | `m:v` | Create a Megh Template `.megh.html` view (or `-c` component) in `views/` |
 | `make:page <name>` | `m:p` | Create an Inertia page (Vue, React or Svelte) in `frontend/pages/` |
 | `make:test <name>` | `m:t`, `m:test` | Create a unit test (`<name>.spec.ts`) for an existing file |
 | `make:migration <name>` | `m:mig` | Create a database migration in `src/database/migrations/` |
@@ -90,7 +90,7 @@ confirmation. Generators that write tests also accept `--notest` (aliases:
 ## Version and info
 
 ```sh
-npx megh -v       # CLI version, e.g. 0.9.0 (also --version)
+npx megh -v       # CLI version, e.g. 0.10.0 (also --version)
 npx megh --info   # logo, CLI, Node.js and OS versions, and the project's Megh packages (also -i)
 ```
 
@@ -139,7 +139,7 @@ the summary.
 | Option | Description |
 | --- | --- |
 | `-m, --minimal` | Minimal app: a single inline route, no controllers, services or tests |
-| `--mvc` | Server-rendered Vista views in `views/`, with HTML form method override |
+| `--mvc` | Server-rendered Megh Template views in `views/`, with HTML form method override |
 | `--inertia [framework]` | Inertia.js app (`vue` default, `react`, or `svelte`) in `frontend/pages/`, built by Vite |
 | `-y, --yes` | Skip prompts and the confirmation, and use defaults (`npm`, `commonjs`, `openapi`; `sqlite` when `orm` is selected) |
 | `--pm <manager>` | Package manager: `npm`, `yarn`, `pnpm` |
@@ -160,7 +160,7 @@ npx @meghjs/cli new myapi --yes --database postgres
 # ESM project ("type": "module")
 npx @meghjs/cli new myapi --yes --module esm
 
-# Server-rendered Vista MVC app
+# Server-rendered MVC app (Megh Template)
 npx @meghjs/cli new myapp --mvc
 
 # API whose @Tool routes are served to AI clients over MCP, with the
@@ -188,7 +188,7 @@ npx @meghjs/cli new myapp --inertia react
 Start plain and add frontend layers later without moving existing code:
 
 ```sh
-npx megh add views                         # server-rendered Vista .megh.html in views/
+npx megh add views                         # server-rendered Megh Template .megh.html in views/
 npx megh add vite                          # browser code in frontend/, built by Vite
 npx megh add inertia [vue|react|svelte]    # Inertia pages in frontend/pages/ (adds vite)
 ```
@@ -329,7 +329,7 @@ npx megh feature:list --json
 
 ```sh
 npx megh upgrade                 # to the latest release
-npx megh upgrade 0.9.0           # to a specific version
+npx megh upgrade 0.10.0          # to a specific version
 npx megh upgrade --tag next      # to the latest prerelease
 npx megh upgrade --dry-run       # preview diffs and install commands without writing
 ```
@@ -345,7 +345,7 @@ npx megh upgrade --dry-run       # preview diffs and install commands without wr
 
 | Option | Description |
 | --- | --- |
-| `[version]` | Target version, e.g. `0.9.0` or `0.10.0-next.1` |
+| `[version]` | Target version, e.g. `0.10.0` or `0.11.0-next.1` |
 | `--tag <tag>` | npm dist-tag: `latest` (default) or `next` |
 | `--dry-run` | Preview changes and install commands without modifying files |
 | `-f, --force` | Run even with uncommitted changes or outside git |

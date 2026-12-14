@@ -1,0 +1,12 @@
+/*
+ * App styles on top of the Megh UI kit (megh-ui-future.css).
+ *
+ * The kit covers the layout and every component, so this file only holds
+ * page-specific tweaks. Use the kit's semantic tokens (--text, --muted,
+ * --accent, --surface, --border, ...) so both themes keep working.
+ */
+
+/* The theme button on the sign-in pages sits outside the header. */
+.m-auth-main .m-header-box {
+  color: var(--text);
+}

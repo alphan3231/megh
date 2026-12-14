@@ -284,12 +284,12 @@ and a much larger ecosystem and community.
 
 ### Can I use Fastify plugins?
 
-Yes. Register them with `registerFastifyPlugin()`:
+Yes. Use them with `useFastifyPlugin()`:
 
 ```ts
 import etag from '@fastify/etag';
 
-app.registerFastifyPlugin(etag);
+app.useFastifyPlugin(etag);
 ```
 
 Call it before `run()` or inside an `onInit()` hook. Some plugins attach

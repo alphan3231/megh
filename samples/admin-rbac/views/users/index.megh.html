@@ -1,0 +1,90 @@
+@extends('layouts.app')
+
+@section('title', 'Users')
+
+@section('content')
+  <div class="m-page-header">
+    <div>
+      <h1 class="m-page-title">Users</h1>
+      <p class="m-page-subtitle">{{ page.meta.total }} {{ page.meta.total === 1 ? 'user' : 'users' }}</p>
+    </div>
+    @can('users.create')
+      <a href="/users/create" class="m-btn m-btn-primary"><svg class="m-icon"><use href="#i-plus"/></svg> New user</a>
+    @endcan
+  </div>
+
+  <div class="m-card">
+    <form method="get" action="/users" class="m-toolbar m-card-body">
+      <div class="m-input-icon m-grow">
+        <svg class="m-icon"><use href="#i-search"/></svg>
+        <input class="m-input" type="search" name="q" value="{{ filters.q }}" placeholder="Search by name or email" aria-label="Search">
+      </div>
+      <select class="m-select" name="role" aria-label="Role" style="width:auto">
+        <option value="">All roles</option>
+        @foreach(roles as role)
+          <option value="{{ role.slug }}" @if(filters.role === role.slug) selected @endif>{{ role.name }}</option>
+        @endforeach
+      </select>
+      <button class="m-btn m-btn-primary" type="submit"><svg class="m-icon"><use href="#i-filter"/></svg> Filter</button>
+      @if(filters.q || filters.role)
+        <a href="/users" class="m-btn m-btn-ghost">Clear</a>
+      @endif
+    </form>
+
+    <div class="m-table-wrap">
+      <table class="m-table">
+        <thead>
+          <tr><th>Name</th><th>Email</th><th>Roles</th><th>Status</th><th>Last sign-in</th><th></th></tr>
+        </thead>
+        <tbody>
+          @foreach(page.data as user)
+            <tr>
+              <td><span class="m-row m-gap-2 m-row-nowrap"><span class="m-avatar m-avatar-sm">{{ initials(user.name) }}</span>{{ user.name }}</span></td>
+              <td>{{ user.email }}</td>
+              <td>
+                @foreach(user.roles as role)
+                  <span class="m-badge {{ role.slug === 'admin' ? 'm-badge-accent' : 'm-badge-brand' }}">{{ role.name }}</span>
+                @endforeach
+              </td>
+              <td>
+                @if(user.is_active)
+                  <span class="m-badge m-badge-success"><span class="m-dot"></span> Active</span>
+                @else
+                  <span class="m-badge m-badge-danger"><span class="m-dot"></span> Inactive</span>
+                @endif
+              </td>
+              <td class="m-muted">{{ formatDate(user.last_login_at) }}</td>
+              <td>
+                @can('users.update')
+                  <div class="m-row m-row-end m-row-nowrap m-gap-1">
+                    <a href="/users/{{ user.id }}/edit" class="m-btn m-btn-sm"><svg class="m-icon"><use href="#i-edit"/></svg> Edit</a>
+                    @can('delete-user', user)
+                      <form method="post" action="/users/{{ user.id }}"
+                        data-confirm="Delete {{ user.name }}? This cannot be undone.">
+                        @method('DELETE')
+                        <button class="m-btn m-btn-sm m-btn-icon m-btn-danger-light" type="submit" aria-label="Delete {{ user.name }}">
+                          <svg class="m-icon"><use href="#i-trash"/></svg>
+                        </button>
+                      </form>
+                    @endcan
+                  </div>
+                @endcan
+              </td>
+            </tr>
+          @endforeach
+          @if(page.data.length === 0)
+            <tr><td colspan="6" class="m-table-state">No users match.</td></tr>
+          @endif
+        </tbody>
+      </table>
+    </div>
+
+    @if(page.meta.lastPage > 1)
+      <div class="m-card-footer">
+        <span class="m-muted m-text-sm">Page {{ page.meta.page }} of {{ page.meta.lastPage }}</span>
+        <span class="m-spacer"></span>
+        @include('partials.pagination', { meta: page.meta, query: filters })
+      </div>
+    @endif
+  </div>
+@endsection

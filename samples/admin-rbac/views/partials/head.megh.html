@@ -1,0 +1,20 @@
+{{-- <head> contents both layouts share. Pages add tags with @push('head'). --}}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>@yield('title', 'Dashboard') · {{ appName }}</title>
+<link rel="icon" href="/static/megh-logo.svg" type="image/svg+xml">
+{{-- Apply the saved theme before anything paints, so light users get no dark flash. --}}
+<script>
+  try {
+    const t = localStorage.getItem('megh-ui-future-theme');
+    if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+  } catch {}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/static/css/megh-ui-future.css">
+<link rel="stylesheet" href="/static/css/app.css">
+<script src="/static/js/megh-ui-future.js" defer></script>
+<script src="/static/js/app.js" defer></script>
+@stack('head')

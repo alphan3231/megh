@@ -12,6 +12,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
       { text: 'Installation', link: '/getting-started/installation' },
       { text: 'Quick Start', link: '/getting-started/usage' },
       { text: 'Application', link: '/getting-started/application' },
+      { text: 'Examples', link: '/examples' },
     ],
   },
   {
@@ -36,6 +37,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
       { text: 'Authorization', link: '/core-concept/authorization' },
       { text: 'Gates', link: '/core-concept/gates' },
       { text: 'Sessions', link: '/advanced/sessions' },
+      { text: 'Social Sign-in (OAuth)', link: '/advanced/oauth' },
       { text: 'Hashing', link: '/core-concept/hashing' },
       { text: 'Security Hardening', link: '/production/security' },
     ],
@@ -56,7 +58,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
   {
     text: 'Frontend',
     items: [
-      { text: 'Views (Vista)', link: '/advanced/views' },
+      { text: 'Megh Template', link: '/advanced/views' },
       { text: 'Vite', link: '/advanced/vite' },
       { text: 'Inertia.js', link: '/advanced/inertia' },
       {
@@ -189,6 +191,9 @@ export default defineConfigWithTheme<ThemeConfig>({
   title: 'Megh',
   description,
   cleanUrls: true,
+  // loading="lazy" on markdown images: the Examples page's screenshots come
+  // in dark and light, and the hidden theme's are then never fetched.
+  markdown: { image: { lazyLoading: true } },
   lastUpdated: true,
   // The futuristic theme (theme/style.css) is designed dark-first; readers can still switch to light.
   appearance: 'dark',
@@ -224,10 +229,11 @@ export default defineConfigWithTheme<ThemeConfig>({
       },
       { text: 'Database', link: '/advanced/orm', activeMatch: '^/advanced/(orm|database)' },
       { text: 'CLI', link: '/cli/basic', activeMatch: '^/cli/' },
+      { text: 'Examples', link: '/examples', activeMatch: '^/examples' },
       { text: 'AI', link: '/ai/mcp', activeMatch: '^/ai/' },
       { text: 'Reference', link: '/reference/api', activeMatch: '^/reference/' },
       {
-        text: 'v0.9.0',
+        text: 'v0.10.0-next.3',
         items: [
           CHANNEL === 'next'
             ? { text: 'Docs for the latest release', link: LATEST_URL }

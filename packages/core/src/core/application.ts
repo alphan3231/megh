@@ -51,7 +51,10 @@ import {
   type GlobalMiddlewareOptions,
   type UseAuthorizationOptions,
 } from "../http/middleware";
-import { installMethodOverride } from "../http/method-override";
+import {
+  addFormParserLast,
+  installMethodOverride,
+} from "../http/method-override";
 import {
   installSession,
   loginRedirectFilter,
@@ -138,6 +141,15 @@ import {
   createRequestIdGenerator,
   installRequestContext,
 } from "../observability/request-context";
+
+/** A Fastify plugin, or a dynamic `import()` of one, for `useFastifyPlugin()`. */
+type FastifyPlugin<Options extends FastifyPluginOptions> =
+  | FastifyPluginCallback<Options>
+  | FastifyPluginAsync<Options>
+  | Promise<{
+      default: FastifyPluginCallback<Options> | FastifyPluginAsync<Options>;
+    }>;
+
 // ---------------------------------------------------------------------------
 // Lazy loaders for optional peer dependencies
 // ---------------------------------------------------------------------------
@@ -303,28 +315,36 @@ export class MeghApplication implements IMeghApplication {
   // ── Fastify plugins ──────────────────────────────────────────────────────
 
   /**
-   * Register a Fastify plugin, for anything Megh doesn't cover with a `use*`
-   * method. Call it before `run()` or inside an `onInit()` hook; Megh loads it
-   * before adding routes, so plugins that hook into routes see all of them.
-   * Errors from the plugin surface when the app starts.
+   * Use one or more Fastify plugins, for anything Megh doesn't cover with a
+   * `use*` method. Call it before `run()` or inside an `onInit()` hook; Megh
+   * loads plugins before adding routes, so plugins that hook into routes see
+   * all of them. An array loads its plugins in order, without options.
+   * Errors from a plugin surface when the app starts.
    *
    *   import etag from "@fastify/etag";
-   *   app.registerFastifyPlugin(etag);
-   *   app.registerFastifyPlugin(etag, { weak: true });
+   *   app.useFastifyPlugin(etag);
+   *   app.useFastifyPlugin(etag, { weak: true });
+   *   app.useFastifyPlugin([etag, helmet]);
    */
-  registerFastifyPlugin<Options extends FastifyPluginOptions>(
-    plugin:
-      | FastifyPluginCallback<Options>
-      | FastifyPluginAsync<Options>
-      | Promise<{
-          default: FastifyPluginCallback<Options> | FastifyPluginAsync<Options>;
-        }>,
+  useFastifyPlugin<Options extends FastifyPluginOptions>(
+    plugin: FastifyPlugin<Options>,
     options?: FastifyRegisterOptions<Options>,
-  ) {
+  ): this;
+  useFastifyPlugin(plugins: readonly FastifyPlugin<any>[]): this;
+  useFastifyPlugin<Options extends FastifyPluginOptions>(
+    plugin: FastifyPlugin<Options> | readonly FastifyPlugin<any>[],
+    options?: FastifyRegisterOptions<Options>,
+  ): this {
     if (this.routesMapped) {
       throw new SystemUseError(
-        "registerFastifyPlugin() must be called before run() or inside an onInit() hook",
+        "useFastifyPlugin() must be called before run() or inside an onInit() hook",
       );
+    }
+    if (Array.isArray(plugin)) {
+      for (const item of plugin) {
+        this.fastify.register(item as FastifyPluginCallback, {});
+      }
+      return this;
     }
     this.fastify.register(
       plugin as FastifyPluginCallback<Options>,
@@ -1161,20 +1181,6 @@ export class MeghApplication implements IMeghApplication {
   }
 
   /**
-   * Let HTML forms send PUT, PATCH and DELETE. The form POSTs with a hidden
-   * `_method` field, which `@method('PUT')` renders in a view, and the
-   * request goes to the route for that method:
-   *
-   *   <form method="post" action="/todos/1">
-   *     @method('DELETE')
-   *     <button>Delete</button>
-   *   </form>
-   *
-   * Only urlencoded form POSTs are rerouted. Also parses
-   * `application/x-www-form-urlencoded` bodies for `@Body()`, unless a parser
-   * for that type is already registered.
-   */
-  /**
    * Cookie sessions for server-rendered apps. The cookie carries only a
    * signed random ID; the data stays on the server, in memory by default.
    * Inject the session with `@Session()`; views get it as `session`.
@@ -1184,6 +1190,10 @@ export class MeghApplication implements IMeghApplication {
    *
    * Call `session.regenerate()` when a user logs in and `session.destroy()`
    * when they log out.
+   *
+   * Also parses `application/x-www-form-urlencoded` bodies, what a plain
+   * `<form method="post">` sends (a logout button, a login form), unless a
+   * parser for that type is registered by the time the app starts.
    */
   useSession(options: SessionOptions = {}) {
     this.assertNotStarted("useSession");
@@ -1219,6 +1229,20 @@ export class MeghApplication implements IMeghApplication {
     return this;
   }
 
+  /**
+   * Let HTML forms send PUT, PATCH and DELETE. The form POSTs with a hidden
+   * `_method` field, which `@method('PUT')` renders in a view, and the
+   * request goes to the route for that method:
+   *
+   *   <form method="post" action="/todos/1">
+   *     @method('DELETE')
+   *     <button>Delete</button>
+   *   </form>
+   *
+   * Only urlencoded form POSTs are rerouted. Also parses
+   * `application/x-www-form-urlencoded` bodies for `@Body()`, unless a parser
+   * for that type is already registered.
+   */
   useMethodOverride() {
     this.assertNotStarted("useMethodOverride");
     if (this.usesMethodOverride) {
@@ -1792,6 +1816,8 @@ export class MeghApplication implements IMeghApplication {
   private async finishStartup() {
     this.installRateLimiting();
     this.installErrorHandling();
+    // Session apps post forms; without a parser Fastify answers 415.
+    if (this.usesSession) addFormParserLast(this.fastify);
 
     await this.fastify.ready();
 

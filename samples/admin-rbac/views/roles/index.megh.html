@@ -1,0 +1,54 @@
+@extends('layouts.app')
+
+@section('title', 'Roles')
+
+@section('content')
+  <div class="m-page-header">
+    <div>
+      <h1 class="m-page-title">Roles</h1>
+      <p class="m-page-subtitle">A role grants permissions. Give users roles on their edit page.</p>
+    </div>
+    <a href="/roles/create" class="m-btn m-btn-primary"><svg class="m-icon"><use href="#i-plus"/></svg> New role</a>
+  </div>
+
+  <div class="m-card">
+    <div class="m-table-wrap">
+      <table class="m-table">
+        <thead><tr><th>Name</th><th>Slug</th><th>Description</th><th>Permissions</th><th class="m-num">Users</th><th></th></tr></thead>
+        <tbody>
+          @foreach(roles as role)
+            <tr>
+              <td><strong>{{ role.name }}</strong></td>
+              <td><code>{{ role.slug }}</code></td>
+              <td class="m-muted">{{ role.description ?? '' }}</td>
+              <td>
+                @if(role.slug === superRole)
+                  <span class="m-badge m-badge-accent">All</span>
+                @else
+                  <span class="m-muted">{{ role.permissions_count }} of {{ permissionCount }}</span>
+                @endif
+              </td>
+              <td class="m-num"><a href="/users?role={{ role.slug }}">{{ role.users_count }}</a></td>
+              <td>
+                <div class="m-row m-row-end m-row-nowrap m-gap-1">
+                  <a href="/roles/{{ role.id }}/edit" class="m-btn m-btn-sm"><svg class="m-icon"><use href="#i-edit"/></svg> Edit</a>
+                  @can('delete-role', role)
+                    <form method="post" action="/roles/{{ role.id }}"
+                      data-confirm="Delete the {{ role.name }} role? {{ role.users_count }} users will lose it.">
+                      @method('DELETE')
+                      <button class="m-btn m-btn-sm m-btn-icon m-btn-danger-light" type="submit" aria-label="Delete {{ role.name }}">
+                        <svg class="m-icon"><use href="#i-trash"/></svg>
+                      </button>
+                    </form>
+                  @else
+                    <span class="m-badge" title="The app relies on this role"><svg class="m-icon"><use href="#i-lock"/></svg> System</span>
+                  @endcan
+                </div>
+              </td>
+            </tr>
+          @endforeach
+        </tbody>
+      </table>
+    </div>
+  </div>
+@endsection

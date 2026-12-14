@@ -376,7 +376,7 @@ version.
 
 ### Views
 
-Megh renders HTML on the server with Vista, its built-in template engine:
+Megh renders HTML on the server with Megh Template, its built-in template engine:
 `{{ }}` echoes, `@if` / `@foreach`, layouts with `@extends` and `@section`,
 `@include`, stacks, and `<x-component>` tags with slots. Templates compile to
 JavaScript once and are cached.

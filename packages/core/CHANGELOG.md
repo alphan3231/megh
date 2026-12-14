@@ -3,6 +3,49 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.10.0-next.3](https://github.com/meghjs/megh/compare/v0.10.0-next.2...v0.10.0-next.3) (2026-12-12)
+
+**Note:** Version bump only for package @meghjs/core
+
+# [0.10.0-next.2](https://github.com/meghjs/megh/compare/v0.10.0-next.1...v0.10.0-next.2) (2026-12-12)
+
+- feat(orm)!: move Megh ORM into its own package, @meghjs/orm ([2e9d7a7](https://github.com/meghjs/megh/commit/2e9d7a79ab79e28e6c16911e289111910a8fddfb))
+- feat(core)!: load the Redis, RabbitMQ and BullMQ drivers as optional peers ([52f83b1](https://github.com/meghjs/megh/commit/52f83b1811becffe19bc9f51de04b7d9ca12bed7))
+
+### Features
+
+- **core:** add the @meghjs/core/internal entry point for Megh's own packages ([d4ed36b](https://github.com/meghjs/megh/commit/d4ed36b5d636e75e4de24264639f053fdfa44832))
+
+### BREAKING CHANGES
+
+- apps on the redis or rabbitmq transports must install
+  their driver: npm install bullmq @redis/client (redis), or
+  npm install amqplib (rabbitmq). Without it, using the transport throws an
+  error naming the install command.
+- ORM APIs (Model, the column decorators, DB, Schema,
+  migrations, seeders, factories, useMeghORM) are no longer exported from
+  @meghjs/core. Install @meghjs/orm and import them from there; megh upgrade
+  does both.
+
+# [0.10.0-next.1](https://github.com/meghjs/megh/compare/v0.10.0-next.0...v0.10.0-next.1) (2026-12-11)
+
+### Bug Fixes
+
+- close @Public() inheritance and late auth setup gaps ([44c6112](https://github.com/meghjs/megh/commit/44c611256c25ead9d61db6d09d03017969a42d57))
+- fall back to import() on ERR_MODULE_NOT_FOUND for .ts under a TypeScript runtime ([3d72183](https://github.com/meghjs/megh/commit/3d72183779a0fe9fa539646cd29fd1897e9aa803))
+- load ESM user modules once and explain ESM setup problems ([bb24be6](https://github.com/meghjs/megh/commit/bb24be6f37c4278880ce4f57b9de8230f0654726))
+
+### Features
+
+- add ESM and CommonJS support with module choice in megh new ([99dc51a](https://github.com/meghjs/megh/commit/99dc51a70bd2c4a2b906deeab3325ad1de54f6f7))
+- add Kafka messaging transport ([2517d2b](https://github.com/meghjs/megh/commit/2517d2b57379944c752a2b79eb1ab53d477af34e))
+
+# [0.10.0-next.0](https://github.com/meghjs/megh/compare/v0.9.0...v0.10.0-next.0) (2026-12-11)
+
+### Features
+
+- update auth model, gates, CLI templates, and docs ([78a9bbf](https://github.com/meghjs/megh/commit/78a9bbf803c5daeafa8b410d19b291069842683a))
+
 # [0.9.0](https://github.com/meghjs/megh/compare/v0.9.0-next.0...v0.9.0) (2026-12-10)
 
 ### Features

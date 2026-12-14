@@ -1,0 +1,22 @@
+@extends('layouts.auth')
+
+@section('title', 'Sign in')
+
+@section('content')
+  <form class="m-card m-card-body m-stack" method="post" action="/login">
+    <h3 class="m-m-0">Sign in</h3>
+    <x-field name="email" label="Email" type="email" icon="mail" autocomplete="email"
+      :value="form.old('email')" :error="form.error('email')" />
+    <x-field name="password" label="Password" type="password" autocomplete="current-password"
+      :error="form.error('password')" />
+
+    <button class="m-btn m-btn-primary m-btn-block" type="submit">Sign in</button>
+    <p class="m-auth-foot m-m-0">New to {{ appName }}? <a href="/register">Create your account</a></p>
+  </form>
+
+  <div class="m-alert m-alert-info m-text-sm">
+    <svg class="m-icon"><use href="#i-info"/></svg>
+    <div>Demo accounts use the password <code>password</code>:
+      <code>admin@example.com</code>, <code>editor@example.com</code>, <code>user@example.com</code>.</div>
+  </div>
+@endsection

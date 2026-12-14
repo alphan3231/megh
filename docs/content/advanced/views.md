@@ -1,124 +1,850 @@
 ---
-title: Views (Vista)
-description: Server-rendered HTML with Vista, Megh's built-in template engine — layouts, components, slots, forms, React islands, custom directives and editor tooling.
+title: Megh Template
+description: Server-rendered HTML with Megh Template, Megh's built-in template engine — layouts, components, slots, forms, React islands, custom directives and editor tooling.
 ---
 
-# Views (Vista)
+# Megh Template
 
 <!-- v-pre: the page shows {{ }} template syntax, which Vue would otherwise evaluate. -->
 
 :::: v-pre
 
-**Vista** is Megh's built-in, zero-dependency server template engine. It gives
-you `{{ }}` echoes, `@if` / `@foreach` directives, layouts, partials, stacks,
-reusable `<x-component>` tags with slots, and inline `@react` islands.
-Templates compile to JavaScript once and are cached in memory, so every render
-is a direct function call.
+**Megh Template** is Megh's built-in template engine for server-rendered HTML.
+Templates are `.megh.html` files: HTML with `{{ }}` to print values and
+`@` directives for logic. It has no dependencies, and each template compiles
+to JavaScript once, so rendering is a plain function call.
 
-## Quick start
+## Setup
 
-Scaffold a server-rendered Vista app with the CLI:
+New app:
 
 ```sh
 npx @meghjs/cli new myapp --mvc
-cd myapp
-npm run start:dev
 ```
 
-Or add Vista to an existing Megh app:
+Existing app:
 
 ```sh
 npx megh add views
+```
+
+Or turn it on yourself:
+
+```ts [src/app.ts]
+app.useViews(); // reads templates from <cwd>/views
+```
+
+A view's name is its path with dots: `pages.home` is
+`views/pages/home.megh.html`.
+
+```
+views/
+├── layouts/      app.megh.html       page shells
+├── partials/     nav.megh.html       shared pieces
+├── components/   alert.megh.html     <x-alert>
+└── pages/        home.megh.html      one per page
+```
+
+Create files with the CLI:
+
+```sh
 npx megh make:view pages.about          # views/pages/about.megh.html
 npx megh make:view alert --component    # views/components/alert.megh.html
 ```
 
-Recommended folder layout:
+| Option | Default | Meaning |
+|---|---|---|
+| `root` | `<cwd>/views` | Folder holding the views |
+| `extension` | `.megh.html` | Template file extension |
+| `cache` | `false` only in `NODE_ENV=development` | `false` recompiles a file when it changes, so edits show without a restart |
+| `maxDepth` | `100` | Guard against a view including itself forever |
 
-```
-views/
-├── layouts/
-│   └── app.megh.html         # Base HTML shell (@yield, @stack)
-├── partials/
-│   └── nav.megh.html         # Shared fragments (@include)
-├── components/
-│   ├── alert.megh.html       # <x-alert>
-│   └── form/
-│       └── input.megh.html   # <x-form.input>
-└── pages/
-    └── home.megh.html        # Route pages (@extends)
-```
+Paths that try to leave `root` (`../secret`) are rejected.
 
-View names use dots: `pages.home` resolves to `views/pages/home.megh.html`.
-Paths that try to escape `root` (`../secret`) are rejected.
-
-## Setup
-
-Point the app at your views folder (defaults to `<cwd>/views`):
-
-```ts [src/app.ts]
-import path from "path";
-
-app.useViews({ root: path.join(process.cwd(), "views") });
-app.getViews().share("appName", "My App"); // available in every view
-```
-
-| Option      | Default                                | Meaning                                                                       |
-| ----------- | -------------------------------------- | ----------------------------------------------------------------------------- |
-| `root`      | `<cwd>/views`                          | Folder holding the views                                                      |
-| `extension` | `.megh.html`                           | Template file extension                                                       |
-| `cache`     | `false` only in `NODE_ENV=development` | `false` recompiles a file when it changes, so edits show up without a restart |
-| `maxDepth`  | `100`                                  | Guard against a view including itself forever                                 |
-
-For completion, highlighting and validation in `.megh.html` files, see
-[Editor setup](#editor-setup).
-
-## Returning a view
-
-Return `Results.View` (or the `view` shorthand) from a controller or inline
-route. Megh sends `text/html; charset=utf-8`:
-
-```ts [src/controllers/home.controller.ts]
-import { Controller, Get, Results, view } from "@meghjs/core";
-
-@Controller("/")
-export class HomeController {
-  @Get("/")
-  index() {
-    return Results.View("pages.home", { user: { name: "Ana" }, todos });
-  }
-
-  @Get("/gone")
-  gone() {
-    return view("errors.404", {}, 404).header("cache-control", "no-store");
-  }
-}
-
-app.mapGet("/about", () => view("pages.about"));
-```
-
-If a template throws while rendering, nothing has been sent yet, so the error
-passes through the normal error handler and the client receives a 500.
-
-::: warning Per-request data
-`share()` data is global to the engine and shared across all requests. Pass
-per-request values (the current user, CSRF token, page data) to `Results.View`
-instead.
+::: tip VS Code
+Install the [MeghJs extension](https://marketplace.visualstudio.com/items?itemName=TareqHossain.megh-view)
+for highlighting, completion and validation in `.megh.html` files. See
+[Editor setup](#editor-setup) for Neovim and other editors.
 :::
 
-### Rendering to a string (emails, PDFs, previews)
+## Render a view
 
-Render any Vista template or inline string outside an HTTP handler with
-`getViewEngine()`:
+Return `Results.View(name, data)` from a route:
 
 ```ts
-import { getViewEngine } from "@meghjs/core";
-
-const html = getViewEngine().render("emails.welcome", { user });
-const inline = getViewEngine().renderString("Hi {{ name }}!", { name: "Ana" });
+@Get('/')
+index() {
+  return Results.View('pages.home', { name: 'Ana' });
+}
 ```
 
-## Syntax reference {#syntax}
+```html [views/pages/home.megh.html]
+<h1>Hello, {{ name }}</h1>
+```
+
+`view()` is a shorter name for the same thing. Pass a status as the third
+argument, and chain headers:
+
+```ts
+return view('errors.404', {}, 404).header('cache-control', 'no-store');
+```
+
+Inline routes work too:
+
+```ts
+app.mapGet('/about', () => view('pages.about'));
+```
+
+Megh sends `text/html; charset=utf-8`. If a template throws, nothing has been
+sent yet, so the error goes through the normal error handler.
+
+### The data object
+
+Each key of the data object is a variable in the template:
+
+```ts
+return Results.View('pages.todos', { todos, user, filter: 'open' });
+```
+
+```html
+<h1>{{ user.name }}'s todos ({{ filter }})</h1>
+<p>{{ todos.length }} total</p>
+```
+
+Values can be anything JavaScript: objects, arrays, ORM models, dates,
+functions. A function is called like any other: `{{ formatDate(todo.due) }}`.
+The view also sees [shared data](#data-for-every-view); when both have the
+same key, the view's data wins.
+
+A view that doesn't exist throws `View "pages.todos" not found at …`. To
+check first, use `getViewEngine().exists('pages.todos')`.
+
+### Render to a string
+
+For emails, PDFs or previews:
+
+```ts
+import { getViewEngine } from '@meghjs/core';
+
+const html = getViewEngine().render('emails.welcome', { user });
+const text = getViewEngine().renderString('Hi {{ name }}!', { name: 'Ana' });
+```
+
+## Print values
+
+`{{ }}` prints any JavaScript expression, HTML-escaped:
+
+```html
+<p>{{ user.name }}</p>
+<p>{{ items.length }} items</p>
+<p>{{ price.toFixed(2) }}</p>
+```
+
+### What gets printed
+
+| Value | Prints |
+|---|---|
+| `null`, `undefined`, `false` | Nothing |
+| `0`, `true` | `0`, `true` |
+| A string or number | The value, escaped |
+| An array | Items joined with commas: `1,2,3` |
+| An object | `[object Object]`: print a property instead |
+
+A **missing property** prints nothing: `{{ user.nickname }}` is empty when
+`user` has no `nickname`. A **missing variable** throws, because it's a
+JavaScript `ReferenceError`: `{{ nickname }}` fails when the view wasn't
+given `nickname`. Pass every variable the template uses, or check it:
+
+```html
+{{ user.nickname ?? user.name }}                          {{-- a default --}}
+{{ typeof notice !== 'undefined' ? notice : '' }}         {{-- may not be passed --}}
+```
+
+### Raw HTML
+
+`{!! !!}` prints without escaping. Use it only for HTML you trust:
+
+```html
+<div>{!! post.renderedMarkdown !!}</div>
+```
+
+### Comments and literal braces
+
+`{{-- --}}` is a comment. It's removed before the page is sent:
+
+```html
+{{-- TODO: show the avatar --}}
+```
+
+`@` in front prints the syntax as text, for client-side libraries such as
+Alpine.js:
+
+```html
+<span x-text="count">@{{ count }}</span>   {{-- prints {{ count }} --}}
+```
+
+## Conditions
+
+```html
+@if(user.isAdmin)
+  <a href="/admin">Admin</a>
+@elseif(user.isEditor)
+  <a href="/posts">Posts</a>
+@else
+  <a href="/profile">Profile</a>
+@endif
+```
+
+`@unless` is the opposite of `@if`:
+
+```html
+@unless(user.verified)
+  <p>Please verify your email.</p>
+@endunless
+```
+
+`@isset` checks that a value exists and isn't `null`. It never throws, even
+when a part of the path is missing:
+
+```html
+@isset(user.profile.avatarUrl)
+  <img src="{{ user.profile.avatarUrl }}">
+@endisset
+```
+
+## Attributes
+
+`{{ }}` works inside attribute values:
+
+```html
+<a href="/todos/{{ todo.id }}" class="todo {{ todo.done ? 'is-done' : '' }}">{{ todo.title }}</a>
+```
+
+For attributes that are on or off, wrap them in `@if`:
+
+```html
+<input type="checkbox" name="done" @if(todo.done) checked @endif>
+<option value="{{ role.id }}" @if(role.id === selected) selected @endif>{{ role.name }}</option>
+<button @if(saving) disabled @endif>Save</button>
+```
+
+Always quote attribute values: escaping is only safe inside quotes.
+
+## Loops
+
+```html
+<ul>
+  @foreach(todos as todo)
+    <li>{{ todo.title }}</li>
+  @endforeach
+</ul>
+```
+
+`@foreach` takes arrays, `Map`, `Set`, any iterable and plain objects. For
+keys and values:
+
+```html
+@foreach(stats as label => count)
+  <p>{{ label }}: {{ count }}</p>
+@endforeach
+```
+
+Inside the loop, `loop` tells you where you are:
+
+```html
+@foreach(todos as todo)
+  <li class="{{ loop.first ? 'top' : '' }}">{{ loop.iteration }}. {{ todo.title }}</li>
+@endforeach
+```
+
+| | |
+|---|---|
+| `loop.index` | 0, 1, 2, … |
+| `loop.iteration` | 1, 2, 3, … |
+| `loop.first`, `loop.last` | First or last item |
+| `loop.even`, `loop.odd` | Even or odd iteration |
+| `loop.count`, `loop.remaining` | Total items, items left |
+| `loop.depth`, `loop.parent` | Nesting level, the outer loop's `loop` |
+
+Skip or stop:
+
+```html
+@foreach(users as user)
+  @continue(user.hidden)
+  @break(loop.iteration > 10)
+  <li>{{ user.name }}</li>
+@endforeach
+```
+
+Plain JavaScript loops:
+
+```html
+@for(let i = 1; i <= 5; i++)
+  <span>{{ i }}</span>
+@endfor
+
+@while(queue.length)
+  <p>{{ queue.shift() }}</p>
+@endwhile
+```
+
+## Layouts
+
+A layout is the page shell. `@yield` marks the places a page fills:
+
+```html [views/layouts/app.megh.html]
+<!doctype html>
+<html>
+  <head><title>@yield('title', 'My App')</title></head>
+  <body>
+    <main>@yield('content')</main>
+  </body>
+</html>
+```
+
+A page names its layout with `@extends` and fills it with `@section`:
+
+```html [views/pages/home.megh.html]
+@extends('layouts.app')
+
+@section('title', 'Home')
+
+@section('content')
+  <h1>Welcome</h1>
+@endsection
+```
+
+Anything in a page outside a `@section` is ignored.
+
+`@section('title', value)` takes any expression, escaped like `{{ }}`:
+
+```html
+@section('title', 'Edit ' + post.title)
+```
+
+The page renders first and collects its sections, then the layout renders and
+`@yield`s them. So a page can set the layout's title, and a layout can be
+extended by any number of pages. A layout can `@extends` another layout too.
+
+### Default content
+
+In a layout, `@section … @show` defines content a page may replace:
+
+```html [views/layouts/app.megh.html]
+<aside>
+  @section('sidebar')
+    <a href="/">Home</a>
+  @show
+</aside>
+```
+
+A page that defines `sidebar` replaces it. Put `@parent` in it to keep the
+default and add to it:
+
+```html [views/pages/todos.megh.html]
+@section('sidebar')
+  @parent
+  <a href="/todos">Todos</a>
+@endsection
+```
+
+## Partials
+
+`@include` renders another view in place:
+
+```html
+@include('partials.nav')
+```
+
+The partial sees the page's data. Pass extra values as a second argument:
+
+```html
+@foreach(todos as todo)
+  @include('partials.todo-row', { todo })
+@endforeach
+```
+
+```html [views/partials/todo-row.megh.html]
+<li>{{ todo.title }}</li>
+```
+
+Variables you create inside a template, such as a loop's `todo`, aren't
+passed on by themselves: pass them as shown. Including a view that doesn't
+exist is an error.
+
+## Stacks
+
+A stack collects pieces from a page into one place in the layout, usually
+scripts or styles for that page only:
+
+```html [views/layouts/app.megh.html]
+<head>
+  @stack('styles')
+</head>
+<body>
+  @yield('content')
+  @stack('scripts')
+</body>
+```
+
+```html [views/pages/chart.megh.html]
+@push('scripts')
+  <script src="/static/chart.js"></script>
+@endpush
+```
+
+## Components
+
+A component is a reusable piece with its own inputs. The file
+`views/components/alert.megh.html` is the tag `<x-alert>`:
+
+```html [views/components/alert.megh.html]
+<div class="alert alert-{{ type }}">{{ slot }}</div>
+```
+
+```html
+<x-alert type="success">Saved.</x-alert>
+```
+
+`{{ slot }}` is whatever you put between the tags. It's already rendered
+HTML, so `{{ slot }}` prints it as it is: values inside it were escaped where
+you wrote them, and aren't escaped twice.
+
+### Props
+
+```html
+<x-badge label="New" />                  {{-- a string --}}
+<x-badge :count="todos.length" />        {{-- a JavaScript expression --}}
+<x-input name="email" required />        {{-- true --}}
+```
+
+A component only sees its props and slots, not the page's data. Pass what it
+needs.
+
+`{{ }}` isn't read inside a plain prop. Use `:` with an expression instead:
+
+```html
+<x-alert type="is-{{ kind }}">          {{-- ✗ type is the text "is-{{ kind }}" --}}
+<x-alert :type="'is-' + kind">          {{-- ✓ --}}
+```
+
+A prop you didn't pass isn't defined at all, so check optional ones:
+
+```html [views/components/input.megh.html]
+<input name="{{ name }}" type="{{ typeof type !== 'undefined' ? type : 'text' }}">
+```
+
+### Named slots
+
+```html [views/components/card.megh.html]
+<section class="card">
+  <header>{{ title }}</header>
+  {{ slot }}
+</section>
+```
+
+```html
+<x-card>
+  <x-slot:title>Your profile</x-slot>
+  <p>Name, email and password.</p>
+</x-card>
+```
+
+`<x-slot name="title">` works too.
+
+### Folders
+
+`views/components/form/input.megh.html` is `<x-form.input>`.
+
+### Directive form
+
+`<x-…>` tags are a shorter way to write `@component`. Both work the same:
+
+```html
+@component('card', { title: 'Your profile' })
+  <p>Name, email and password.</p>
+@endcomponent
+
+@component('card')
+  @slot('title') Your profile @endslot
+  <p>Name, email and password.</p>
+@endcomponent
+```
+
+## Logged in or not
+
+With [authentication](/core-concept/authentication) set up. These read the
+user Megh resolved for the request, not your view data, so you don't pass
+anything:
+
+```html
+@auth
+  <a href="/dashboard">Dashboard</a>
+@else
+  <a href="/login">Log in</a>
+@endauth
+
+@guest
+  <a href="/register">Sign up</a>
+@endguest
+```
+
+## Permissions
+
+`@can` checks a [gate](/core-concept/gates) for the current user. Pass the
+gate's name, then the gate's arguments:
+
+```html
+@can('edit-post', post)
+  <a href="/posts/{{ post.id }}/edit">Edit</a>
+@endcan
+
+@cannot('delete-post', post)
+  <p>You can't delete this post.</p>
+@endcannot
+```
+
+## Flash messages
+
+`@session` shows a [session](/advanced/sessions) value only when it's set
+(not `null` or `undefined`). Inside, it's `value`. It reads flashed values,
+which last one request, and values you stored with `session.set()`:
+
+```ts
+session.flash('status', 'Todo created.');
+return Results.Redirect('/todos');
+```
+
+```html
+@session('status')
+  <p class="flash">{{ value }}</p>
+@endsession
+```
+
+## Forms {#forms}
+
+### CSRF token
+
+`@csrf` adds a hidden `_token` input with the `csrfToken` you pass to the view:
+
+```html
+<form method="post" action="/todos">
+  @csrf
+  <input name="title">
+  <button>Add</button>
+</form>
+```
+
+Megh doesn't check the token yet. `useMethodOverride()` and `useSession()`
+drop the `_token` field from the parsed body. Until it's checked, rely on
+the session cookie's `SameSite=Lax` (the default), and compare the `Origin`
+header in a middleware if you need more.
+
+### PUT, PATCH and DELETE
+
+Browsers only send `GET` and `POST`. Turn on method override once:
+
+```ts [src/app.ts]
+app.useMethodOverride();
+```
+
+Then `@method` sends the form to a `@Put`, `@Patch` or `@Delete` route:
+
+```html
+<form method="post" action="/todos/{{ todo.id }}">
+  @method('DELETE')
+  <button>Delete</button>
+</form>
+```
+
+```ts
+@Delete('/:id')
+destroy(@Param('id') id: number) { /* ... */ }
+```
+
+Only form posts are rerouted (`application/x-www-form-urlencoded` or
+`multipart/form-data`). A `_method` in a query string or a JSON body is
+ignored. `useMethodOverride()` and `useSession()` both parse urlencoded bodies
+for `@Body()`, unless you registered your own parser. The `_method` and
+`_token` fields are removed, so your DTO doesn't need them.
+
+### Validation errors
+
+Flash the errors and what was typed, redirect back, and show them:
+
+```ts
+@Post('/')
+store(@Body() body: { title?: string }, @Session() session: MeghSession) {
+  if (!body.title?.trim()) {
+    session.flash('errors', { title: 'Title is required.' });
+    session.flash('old', body);
+    return Results.Redirect('/todos');
+  }
+  // save, then redirect
+}
+
+@Get('/')
+index(@Session() session: MeghSession) {
+  return Results.View('pages.todos', {
+    errors: session.get('errors') ?? {},
+    old: session.get('old') ?? {},
+  });
+}
+```
+
+```html
+<input name="title" value="{{ old.title ?? '' }}">
+@isset(errors.title)
+  <small class="error">{{ errors.title }}</small>
+@endisset
+```
+
+### File uploads
+
+Add `enctype="multipart/form-data"`, call `app.useMultipart()`, and put
+`@method()` **before** the file input:
+
+```html
+<form method="post" action="/todos/{{ todo.id }}" enctype="multipart/form-data">
+  @method('PUT')
+  <input name="photo" type="file">
+  <button>Save</button>
+</form>
+```
+
+```ts
+@Put('/:id')
+update(@Param('id') id: number, @UploadFile('photo') photo: MultipartFile | null) { /* ... */ }
+```
+
+Megh looks for `_method` only in the text fields before the first file, and
+never buffers the upload. On multipart routes, `@Body()` holds the
+`@fastify/multipart` parts (`body.title.value`) and DTO validation doesn't
+run. See [File Uploads](/advanced/file-uploads).
+
+## Data for JavaScript
+
+`@json` writes a value as JSON that is safe inside `<script>`:
+
+```html
+<script>
+  window.todos = @json(todos);
+</script>
+```
+
+It escapes `<`, `>` and `&`, so a `</script>` in the data can't break out.
+
+## JavaScript in a template
+
+`@js` runs JavaScript while rendering, for small values a page needs:
+
+```html
+@js(const total = items.reduce((sum, i) => sum + i.price, 0))
+<p>Total: {{ total }}</p>
+```
+
+Longer blocks:
+
+```html
+@js
+  const open = todos.filter((t) => !t.done);
+  const done = todos.length - open.length;
+@endjs
+<p>{{ open.length }} open, {{ done }} done</p>
+```
+
+Keep real work (database calls, business rules) in your controller or
+service. Rendering is synchronous, so load data before returning the view.
+
+## Data for every view
+
+`share()` makes a value available in every template:
+
+```ts [src/app.ts]
+app.getViews().share('appName', 'My App');
+```
+
+```html
+<title>{{ appName }}</title>
+```
+
+::: warning
+Shared data is the same for every request. Pass per-request values (the
+current user, page data, the CSRF token) to `Results.View` instead.
+:::
+
+## React islands {#react}
+
+An `@react` block is a React component that runs in the browser. Megh
+compiles it on the server and sends an empty element plus a script that
+mounts it. The expression in `@react(...)` becomes its props:
+
+```html
+@react({ count: 0 })
+  import { useState } from "react";
+
+  function App({ count }: { count: number }) {
+    const [n, setN] = useState(count);
+    return <button onClick={() => setN(n + 1)}>Clicked {n} times</button>;
+  }
+@endreact
+```
+
+- Define a component named `App`, or `export default` one.
+- `React` is available without importing it.
+- The block isn't Megh Template syntax, so `{{ }}` is a JSX style object there.
+  Server data reaches the component only through props, escaped like `@json`.
+- A page can have several islands.
+
+It needs `@swc/core`:
+
+```sh
+npm install @swc/core
+```
+
+### Where React comes from
+
+React 19 loads from [esm.sh](https://esm.sh) by default. To self-host, or to
+use other packages, map their names to URLs:
+
+```ts
+app.useViews({
+  react: {
+    imports: {
+      react: '/static/vendor/react.mjs',
+      'react/jsx-runtime': '/static/vendor/react-jsx-runtime.mjs',
+      'react-dom/client': '/static/vendor/react-dom-client.mjs',
+      'canvas-confetti': 'https://esm.sh/canvas-confetti@1.9.3',
+    },
+  },
+});
+```
+
+URLs (`/static/chart.js`, `https://…`) are left as they are. Any other bare
+import fails at compile time, because the browser couldn't load it.
+
+::: tip
+Islands render in the browser only, so their content appears once the scripts
+load. If your Content Security Policy blocks inline scripts, allow them for
+these pages, for example with a nonce.
+:::
+
+## JavaScript and CSS files
+
+Put browser code in `frontend/`; `views/` holds only templates. Files in a
+static folder load with plain tags:
+
+```html
+<link rel="stylesheet" href="/static/css/app.css">
+<script src="/static/js/app.js" defer></script>
+```
+
+With [Vite](/advanced/vite) (`npx megh add vite`), `@vite` prints the tags
+for a built entry: its CSS, preload links and `<script type="module">`:
+
+```html
+<head>
+  @vite('frontend/app.ts')
+</head>
+```
+
+Several entries: `@vite('frontend/app.ts', 'frontend/admin.ts')`. It needs
+`app.useVite()`, and works in pages, layouts, partials and components.
+
+## Inertia root view
+
+In an [Inertia](/advanced/inertia) app, `@inertia` prints the page data and
+the element the frontend mounts on. It only works in the root view that
+`Results.Inertia` renders:
+
+```html [views/app.megh.html]
+<body>
+  @inertia
+</body>
+```
+
+## Custom directives
+
+A directive handler returns JavaScript source. Append to `__out` to print,
+and wrap values in `__rt.escape()`:
+
+```ts [src/app.ts]
+app.getViews().directive(
+  'money',
+  (args) => `__out += __rt.escape(new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(${args}));`,
+);
+```
+
+```html
+<span>Total: @money(order.total)</span>
+```
+
+## Testing
+
+Render a template directly with `ViewEngine`. `render()` takes a view name,
+`renderString()` takes template source:
+
+```ts [test/views.test.ts]
+import path from 'path';
+import { describe, expect, it } from 'vitest';
+import { ViewEngine } from '@meghjs/core';
+
+const views = new ViewEngine({ root: path.join(process.cwd(), 'views') });
+
+describe('views', () => {
+  it('renders the home page', () => {
+    const html = views.render('pages.home', { name: 'Ana' });
+    expect(html).toContain('Hello, Ana');
+  });
+
+  it('escapes user input', () => {
+    const html = views.renderString('<p>{{ msg }}</p>', { msg: '<script>' });
+    expect(html).toContain('&lt;script&gt;');
+  });
+});
+```
+
+Or test the route with [`MeghTest`](/advanced/testing):
+
+```ts [test/home.test.ts]
+import { afterAll, describe, expect, it } from 'vitest';
+import { MeghTest } from '@meghjs/core';
+import { HomeController } from '../src/controllers/home.controller';
+
+describe('home page', () => {
+  const http = MeghTest.createTestApplication({
+    controllers: [HomeController],
+    setup: (app) => app.useViews(),
+  });
+  afterAll(() => http.close());
+
+  it('returns HTML', async () => {
+    const res = await http.get('/');
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('text/html');
+    expect(res.body).toContain('Hello');
+  });
+});
+```
+
+## Good to know
+
+- **Errors** name the template and line, with the original error in
+  `err.cause`: `TemplateError: ReferenceError: nope is not defined (home:12)`.
+  `compileTemplate(src).source` shows the generated JavaScript.
+- **Stacks** print in order. A `@push` that runs after its `@stack` has
+  printed won't show. Pages pushing into their layout work, because the page
+  renders first.
+- **`@` next to a word is text**, so `support@example.com` stays as it is:
+  write `done @endif`, not `done@endif`. Only known directives are read, so
+  `@media` and `@keyframes` in CSS are left alone.
+- **Templates are code.** `{{ }}` runs JavaScript. Never compile templates
+  written by users.
+- **Escaping is for HTML.** `{{ }}` is safe in text and in quoted attributes.
+  It isn't safe in `href` (check for `javascript:` URLs), inside `<script>`
+  (use `@json`), in unquoted attributes or in `style`.
+
+## Cheat sheet {#syntax}
 
 | Syntax                                                                                             | Meaning                                                                    |
 | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -147,549 +873,23 @@ const inline = getViewEngine().renderString("Hi {{ name }}!", { name: "Ana" });
 | `@parent`                                                                                          | Inside a child section: keep the layout's default content                  |
 | `@push('scripts')` … `@endpush` / `@stack('scripts')`                                              | Append content to a named stack                                            |
 | `<x-alert type="error" :count="n">` … `</x-alert>`                                                 | Component (`views/components/alert.megh.html`)                             |
+| `@component('alert', { type })` … `@slot('title')` … `@endslot` … `@endcomponent` | Directive form of `<x-alert>` and `<x-slot:title>` |
+| `@vite('frontend/app.ts')`                                                                         | Tags for a Vite entry ([Vite](/advanced/vite))                             |
+| `@inertia`                                                                                         | Inertia page data and mount element, root view only                        |
 | `<x-slot:title>` … `</x-slot>`                                                                     | Named slot. Remaining body becomes `{{ slot }}`                            |
 | `@react(props)` … `@endreact`                                                                      | React island mounted in the browser ([below](#react))                      |
 
-A directive glued to a word is plain text, so email addresses like
-`support@example.com` stay untouched: write `done @endif`, not `done@endif`.
-Only registered directive names are parsed, so `@media` and `@keyframes` in CSS
-stay as-is.
-
-## Common usages
-
-### Conditionals & safe property checks
-
-```html
-@if(user.role === 'admin')
-  <span class="badge">Admin</span>
-@elseif(user.role === 'editor')
-  <span class="badge">Editor</span>
-@else
-  <span class="badge">Member</span>
-@endif
-
-@unless(account.verified)
-  <p>Please verify your email address.</p>
-@endunless
-
-{{-- Safe deep check: never throws if user or user.profile is null --}}
-@isset(user.profile.avatarUrl)
-  <img src="{{ user.profile.avatarUrl }}" alt="{{ user.name }}">
-@else
-  <span class="avatar-placeholder">{{ user.name[0] }}</span>
-@endisset
-```
-
-### Loops & the `loop` variable
-
-`@foreach` works on arrays, `Map`, `Set`, iterables, and plain objects, and
-provides a `loop` metadata object inside the body:
-
-```html
-@if(todos.length === 0)
-  <p>No todos yet.</p>
-@else
-  <ul>
-    @foreach(todos as todo)
-      <li class="{{ loop.even ? 'bg-muted' : '' }}">
-        {{ loop.iteration }} / {{ loop.count }} — {{ todo.title }}
-        @if(loop.first)<small>(newest)</small>@endif
-        @if(loop.last)<small>(oldest)</small>@endif
-      </li>
-    @endforeach
-  </ul>
-@endif
-
-{{-- Iterating a plain object or Map with key => value --}}
-<dl>
-  @foreach(stats as label => count)
-    <dt>{{ label }}</dt>
-    <dd>{{ count }}</dd>
-  @endforeach
-</dl>
-```
-
-### Auth, sessions & gates in templates
-
-Vista integrates directly with [Authentication](/core-concept/authentication),
-[Sessions](/advanced/sessions), and [Gates](/core-concept/gates):
-
-```html
-<header>
-  @auth
-    <a href="/dashboard">Dashboard</a>
-    <form method="post" action="/logout"><button>Log out</button></form>
-  @else
-    <a href="/login">Log in</a>
-  @endauth
-</header>
-
-@session('status')
-  <x-alert type="success">{{ value }}</x-alert>
-@endsession
-
-@can('edit-post', post)
-  <a href="/posts/{{ post.id }}/edit">Edit post</a>
-@endcan
-```
-
-### Passing data to client JavaScript
-
-Use `@json(...)` to embed data safely inside `<script>` tags (it escapes `<`,
-`>`, and `&` so `</script>` cannot break out), and prefix `@{{ }}` when using a
-client-side template library such as Alpine.js:
-
-```html
-<script>
-  window.__INITIAL_TODOS__ = @json(todos);
-</script>
-
-<div x-data="{ open: false }">
-  <button @click="open = !open">Toggle</button>
-  <span x-text="open ? 'Open' : 'Closed'">@{{ open }}</span>
-</div>
-```
-
-## How to: Layouts, sections, partials & stacks
-
-Layouts define the shared HTML shell. Child pages `@extends` the layout, fill
-named `@section`s, and `@push` page-specific CSS or scripts into `@stack`s:
-
-::: code-group
-```html [views/layouts/app.megh.html]
-<!doctype html>
-<html>
-  <head>
-    <meta charset="utf-8" />
-    <title>@yield('title', appName)</title>
-    @vite('frontend/app.ts')
-    @stack('styles')
-  </head>
-  <body>
-    @include('partials.nav')
-
-    <aside>
-      @section('sidebar')
-        <a href="/">Home</a>
-      @show
-    </aside>
-
-    <main>@yield('content')</main>
-
-    @stack('scripts')
-  </body>
-</html>
-```
-
-```html [views/pages/home.megh.html]
-@extends('layouts.app')
-
-@section('title', 'Home')
-
-{{-- Append to the layout's default sidebar using @parent --}}
-@section('sidebar')
-  @parent
-  <a href="/todos">My Todos</a>
-@endsection
-
-@section('content')
-  <h1>Hello, {{ user.name }}</h1>
-
-  <ul>
-    @foreach(todos as todo)
-      @include('partials.todo-row', { todo, number: loop.iteration })
-    @endforeach
-  </ul>
-@endsection
-
-@push('scripts')
-  <script>window.todos = @json(todos);</script>
-@endpush
-```
-
-```html [views/partials/todo-row.megh.html]
-<li>
-  {{ number }}. {{ todo.title }}
-  @if(todo.done) ✓@endif
-</li>
-```
-:::
-
-The child template renders first and collects its sections and pushes, then the
-layout renders and `@yield`s them. Anything printed in a child outside a
-`@section` or `@push` is ignored.
-
-## How to: Reusable components & slots
-
-Components live in `views/components/` and render in an **isolated scope** —
-they only receive the attributes (props) and slots you pass in:
-
-- **String prop:** `type="warning"` passes the string `"warning"`.
-- **Dynamic JS expression prop:** `:count="todos.length"` evaluates the
-  JavaScript expression.
-- **Boolean prop:** `required` (with no value) passes `true`.
-- **Self-closing tags:** `<x-badge label="New" />`.
-- **Nested folders:** `views/components/form/input.megh.html` is used as
-  `<x-form.input ... />`.
-- **Slots:** The inner body is available as `{{ slot }}`; named slots use
-  `<x-slot:header>...</x-slot>` (or `<x-slot name="header">...</x-slot>`).
-
-::: code-group
-```html [views/components/card.megh.html]
-<section class="card {{ variant ?? '' }}">
-  @isset(header)
-    <header class="card-header">{{ header }}</header>
-  @endisset
-
-  <div class="card-body">{{ slot }}</div>
-
-  @isset(footer)
-    <footer class="card-footer">{{ footer }}</footer>
-  @endisset
-</section>
-```
-
-```html [views/components/form/input.megh.html]
-<label class="field">
-  <span>{{ label }}</span>
-  <input
-    name="{{ name }}"
-    type="{{ type ?? 'text' }}"
-    value="{{ value ?? '' }}"
-    @if(required) required @endif
-  />
-  @isset(error)
-    <small class="error">{{ error }}</small>
-  @endisset
-</label>
-```
-
-```html [views/pages/users/new.megh.html]
-<x-card variant="elevated">
-  <x-slot:header>
-    <h2>Create user</h2>
-  </x-slot>
-
-  <form method="post" action="/users">
-    @csrf
-    <x-form.input name="name" label="Full name" :value="old.name" :error="errors.name" required />
-    <x-form.input name="email" type="email" label="Email" :value="old.email" :error="errors.email" required />
-    <button type="submit">Save</button>
-  </form>
-
-  <x-slot:footer>
-    <a href="/users">Back to list</a>
-  </x-slot>
-</x-card>
-```
-:::
-
-## How to: Forms, validation errors & flash messages {#forms}
-
-Combine `useSession()` and `useMethodOverride()` for classic server-rendered
-CRUD flows (Post / Redirect / Get):
-
-::: code-group
-```ts [src/controllers/todos.controller.ts]
-import { Body, Controller, Delete, Get, Param, Post, Results, Session, MeghSession } from "@meghjs/core";
-import { TodoService } from "../services/todo.service";
-
-@Controller("/todos")
-export class TodosController {
-  constructor(private readonly todos: TodoService) {}
-
-  @Get("/")
-  async index(@Session() session: MeghSession) {
-    return Results.View("pages.todos.index", {
-      todos: await this.todos.all(),
-      errors: session.get("errors") ?? {},
-      old: session.get("old") ?? {},
-    });
-  }
-
-  @Post("/")
-  async store(@Body() body: { title?: string }, @Session() session: MeghSession) {
-    const title = body.title?.trim();
-    if (!title) {
-      session.flash("errors", { title: "Title is required." });
-      session.flash("old", body);
-      return Results.Redirect("/todos");
-    }
-
-    await this.todos.create({ title });
-    session.flash("status", "Todo created.");
-    return Results.Redirect("/todos");
-  }
-
-  @Delete("/:id")
-  async destroy(@Param("id") id: number, @Session() session: MeghSession) {
-    await this.todos.remove(id);
-    session.flash("status", "Todo deleted.");
-    return Results.Redirect("/todos");
-  }
-}
-```
-
-```html [views/pages/todos/index.megh.html]
-@extends('layouts.app')
-
-@section('content')
-  @session('status')
-    <p class="flash">{{ value }}</p>
-  @endsession
-
-  <form method="post" action="/todos">
-    @csrf
-    <x-form.input name="title" label="New todo" :value="old.title" :error="errors.title" />
-    <button>Add</button>
-  </form>
-
-  <ul>
-    @foreach(todos as todo)
-      <li>
-        {{ todo.title }}
-        <form method="post" action="/todos/{{ todo.id }}">
-          @csrf
-          @method('DELETE')
-          <button>Delete</button>
-        </form>
-      </li>
-    @endforeach
-  </ul>
-@endsection
-```
-:::
-
-### Method override details
-
-A browser form can only send `GET` or `POST`. Enable method override once in
-`src/app.ts` to reach `@Put`, `@Patch`, and `@Delete` routes:
-
-```ts [src/app.ts]
-app.useMethodOverride();
-```
-
-The form POSTs with a hidden `_method` field, and Megh routes the request to
-`@Delete('/:id')`. Only `PUT`, `PATCH` and `DELETE` are accepted, and only from
-the body of a form POST (`application/x-www-form-urlencoded` or
-`multipart/form-data`). A `_method` in a query string or a JSON body is ignored.
-
-`useMethodOverride()` also parses urlencoded bodies for `@Body()`, unless you
-registered a parser for that type yourself. The hidden `_method` and `_token`
-fields are stripped from the parsed body so your DTO does not need to declare
-them.
-
-### File uploads in forms
-
-For a form with a file input, add `enctype="multipart/form-data"`, call
-`app.useMultipart()`, and put `@method()` **before** the file input:
-
-```html
-<form method="post" action="/todos/{{ todo.id }}" enctype="multipart/form-data">
-  @csrf
-  @method('PUT')
-  <input name="title" value="{{ todo.title }}">
-  <input name="photo" type="file" accept="image/*">
-  <button>Save</button>
-</form>
-```
-
-```ts
-@Put('/:id')
-async update(@Param('id') id: number, @Body() body: any, @UploadFile('photo') photo: MultipartFile | null) {
-  const title = body.title?.value;
-  // ...
-}
-```
-
-To find `_method`, Megh reads only the text fields that come before the first
-file (at most 64 KB), and never buffers the upload into memory. A `_method`
-placed after a file input is ignored, and the request stays a `POST`.
-
-::: info
-On multipart routes `@Body()` holds the `@fastify/multipart` parts
-(`body.title.value`), and DTO validation does not run. Validate the fields
-yourself; [File Uploads](/advanced/file-uploads) covers saving the file.
-:::
-
-## React islands {#react}
-
-An `@react` block holds a React component written in JSX (or TSX) inside a
-Vista template. Megh compiles it once on the server, and the page gets an empty
-mount element plus a `<script type="module">` that mounts the component in the
-browser. The expression in `@react(...)` becomes the component's props:
-
-```html [views/dashboard.megh.html]
-@react({ todos, user: user.name })
-  import { useState } from "react";
-
-  function App({ todos, user }: { todos: Todo[]; user: string }) {
-    const [q, setQ] = useState("");
-    const shown = todos.filter((t) => t.title.includes(q));
-    return (
-      <div style={{ padding: 8 }}>
-        <input value={q} onChange={(e) => setQ(e.target.value)} />
-        <p>{shown.length} todos for {user}</p>
-      </div>
-    );
-  }
-@endreact
-```
-
-- The block must define a component named `App`, or `export default` one.
-- `React` is available without importing it, and `import ... from "react"` works.
-- The block body is not parsed as Vista syntax, so `{{ }}` is a JSX style
-  object there, not an echo. Server data reaches the component only through
-  props, which are serialised with the same escaping as `@json`.
-- Each block is its own island with its own id. A page can have several.
-
-Compiling JSX needs `@swc/core`:
-
-```sh
-npm install @swc/core
-```
-
-### Where React comes from
-
-Bare imports are rewritten to URLs, like an import map. By default React 19
-loads from [esm.sh](https://esm.sh). Change the URLs to self-host, and add
-entries for other packages your components import:
-
-```ts
-app.useViews({
-  react: {
-    imports: {
-      react: "/static/vendor/react.mjs",
-      "react/jsx-runtime": "/static/vendor/react-jsx-runtime.mjs",
-      "react-dom/client": "/static/vendor/react-dom-client.mjs",
-      "canvas-confetti": "https://esm.sh/canvas-confetti@1.9.3",
-    },
-  },
-});
-```
-
-Relative and absolute URLs (`/static/chart.js`, `https://…`) are left as they
-are. Any other bare import is a compile-time error, because the browser could
-not load it.
-
-::: tip
-Islands render in the browser only. The server sends an empty element, so the
-content appears once the scripts load. If your Content Security Policy blocks
-inline scripts, allow them for these pages, for example with a nonce.
-:::
-
-## JavaScript and CSS
-
-Put browser code in `frontend/`, not in `views/`: `views/` holds only
-`.megh.html` templates. `npx megh add vite` sets up Vite, and
-`@vite('frontend/app.ts')` in a layout loads the build. See [Vite](/advanced/vite).
-
-## Custom directives
-
-Register custom Vista directives on `app.getViews()`. A directive handler
-returns JavaScript source; append to `__out` to print and wrap values in
-`__rt.escape()` to HTML-escape them:
-
-```ts [src/app.ts]
-app.getViews().directive(
-  "money",
-  (args) => `__out += __rt.escape(new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(${args}));`,
-);
-```
-
-```html
-<span>Total: @money(order.total)</span>
-```
-
-## Testing Vista views
-
-Test templates in isolation with `ViewEngine`, or end-to-end through routes
-with [`MeghTest`](/advanced/testing):
-
-::: code-group
-```ts [Unit test (ViewEngine)]
-import path from "path";
-import { describe, expect, it } from "vitest";
-import { ViewEngine } from "@meghjs/core";
-
-describe("Vista templates", () => {
-  const views = new ViewEngine({ root: path.join(process.cwd(), "views") });
-
-  it("renders a component with escaped content", () => {
-    const html = views.renderString(
-      '<x-alert type="warning">{{ msg }}</x-alert>',
-      { msg: "<script>alert(1)</script>" },
-    );
-    expect(html).toContain("&lt;script&gt;");
-    expect(html).not.toContain("<script>");
-  });
-});
-```
-
-```ts [Route test (MeghTest)]
-import { afterAll, describe, expect, it } from "vitest";
-import { MeghTest } from "@meghjs/core";
-import { HomeController } from "./home.controller";
-
-describe("HomeController views", () => {
-  const http = MeghTest.createTestApplication({
-    controllers: [HomeController],
-    setup: (app) => app.useViews(),
-  });
-
-  afterAll(() => http.close());
-
-  it("renders HTML with 200 status", async () => {
-    const res = await http.get("/");
-    expect(res.statusCode).toBe(200);
-    expect(res.headers["content-type"]).toContain("text/html");
-    expect(res.body).toContain("Hello");
-  });
-});
-```
-:::
-
-## Scope
-
-- **Includes** see the view's data plus any extra object you pass, but not
-  block-local variables created inside the template. Inside a loop, pass the
-  item explicitly: `@include('partials.row', { row })`.
-- **Components** are isolated: they only see their props and slots.
-- **Stacks** render in order. A `@push` that runs after its `@stack` has
-  printed won't appear. A page pushing into its layout works because the child
-  renders first.
-
-## Errors
-
-Errors name the template and line, with the original error in `err.cause`:
-
-```
-TemplateError: ReferenceError: nope is not defined (home:12)
-Unclosed @if (home:4)
-```
-
-To inspect the generated JavaScript function for debugging, call
-`compileTemplate(src).source`.
-
-## Security
-
-- **Templates are code.** `{{ }}` runs arbitrary JavaScript. Never compile
-  templates written by users.
-- **Escaping is HTML-only.** `{{ }}` is safe in element text and in quoted
-  attributes. It is not safe in `href` (`javascript:` URLs; validate them),
-  inside `<script>` (use `@json`), in unquoted attributes or in `style`.
-- **Rendering is synchronous.** Load your data before returning the view.
-
 ## Editor setup
 
-Megh ships editor support for `*.megh.html` Vista templates: a VS Code
-extension and a Neovim plugin. Both are built from the same language server, so
+Megh ships editor support for `*.megh.html` templates: the
+[MeghJs extension](https://marketplace.visualstudio.com/items?itemName=TareqHossain.megh-view)
+for VS Code and a Neovim plugin. Both are built from the same language server, so
 they behave identically. Other editors with an LSP client can run that server
 directly.
 
 ### What you get
 
-- **Highlighting.** HTML as usual, with Vista syntax on top, including inside
+- **Highlighting.** HTML as usual, with template syntax on top, including inside
   attribute values and `<script>`. `{{ }}`, `{!! !!}`, directive arguments and
   `@js` are highlighted as JavaScript, and `@react … @endreact` as JSX.
 - **Directive completion.** Type `@` to list every directive with its docs. A
@@ -705,7 +905,7 @@ directly.
   Inside an open block, its closer comes first (`@endforeach` inside a
   `@foreach`). `@else` and `@elseif` are only offered where they're allowed.
 - **HTML completion.** Tags, attributes and values, with VS Code's HTML data,
-  next to Vista syntax (`<input value="{{ x }}" |`).
+  next to template syntax (`<input value="{{ x }}" |`).
 - **Components.** `<x-` lists the components in the nearest `components/`
   folder, with their props as attributes.
 - **View variables.** Inside `{{ }}` and directive arguments you get the
@@ -732,15 +932,13 @@ directly.
 
 ### VS Code
 
-The extension isn't on the Marketplace yet. Build it from the repository and
-install the `.vsix`:
+Install **MeghJs** from the
+[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=TareqHossain.megh-view):
+open the Extensions view (`Ctrl+Shift+X`, or `Cmd+Shift+X` on macOS), search
+for `MeghJs`, and click **Install**. Or from a terminal:
 
 ```sh
-git clone https://github.com/meghjs/megh
-cd megh/editors/vscode
-npm install
-npm run package
-code --install-extension megh-templates-0.1.0.vsix
+code --install-extension TareqHossain.megh-view
 ```
 
 Open any `*.megh.html` file. The status bar should show **Megh Template** as
@@ -748,7 +946,7 @@ the language.
 
 | Setting                | Default | Meaning                          |
 | ---------------------- | ------- | -------------------------------- |
-| `megh.validate.enable` | `true`  | Report Vista structure problems  |
+| `megh.validate.enable` | `true`  | Report template structure problems |
 | `megh.validate.html`   | `true`  | Also report HTML problems        |
 | `megh.autoClosingTags` | `true`  | Insert `</tag>` after typing `>` |
 
@@ -802,7 +1000,7 @@ require('megh').setup({
   auto_close_tags = true,
   settings = {
     validate = {
-      enable = true, -- report Vista structure problems
+      enable = true, -- report template structure problems
       html = true,   -- also report HTML problems
     },
     -- HTML formatter options, as in VS Code's html.format.*

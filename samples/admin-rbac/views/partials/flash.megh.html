@@ -1,0 +1,10 @@
+{{-- Messages flashed by the previous request, e.g. session.flash("success", "Saved.") --}}
+@session('success')
+  <div class="m-alert m-alert-success" role="status"><svg class="m-icon"><use href="#i-check-circle"/></svg><div>{{ value }}</div><button class="m-alert-close" type="button" data-dismiss aria-label="Close"><svg class="m-icon"><use href="#i-x"/></svg></button></div>
+@endsession
+@session('error')
+  <div class="m-alert m-alert-danger" role="alert"><svg class="m-icon"><use href="#i-alert"/></svg><div>{{ value }}</div><button class="m-alert-close" type="button" data-dismiss aria-label="Close"><svg class="m-icon"><use href="#i-x"/></svg></button></div>
+@endsession
+@session('errors')
+  <div class="m-alert m-alert-danger" role="alert"><svg class="m-icon"><use href="#i-alert"/></svg><div>Please fix the highlighted fields.</div></div>
+@endsession

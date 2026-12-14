@@ -4,7 +4,7 @@
  * forwards to the app. Tabs: Overview, Traces, Routes and Logs, kept in the
  * URL hash (`#traces/<id>` opens one trace).
  */
-import { MEGH_SHORT_LOGO } from "./monit-logo";
+import { MEGH_LOGO } from "./monit-logo";
 
 export const MONIT_PAGE = /* html */ `<!DOCTYPE html>
 <html lang="en">
@@ -25,6 +25,9 @@ export const MONIT_PAGE = /* html */ `<!DOCTYPE html>
   --gradient: linear-gradient(135deg, #016ad3 0%, #0183ef 45%, #3ab3f4 100%);
   --page: #040a13; --bg-grid: rgba(58, 179, 244, 0.06); --bg-glow-1: rgba(1, 131, 239, 0.22); --bg-glow-2: rgba(228, 2, 5, 0.10);
   --header: rgba(5, 12, 22, 0.72); --header-ink: #eaf6ff; --header-muted: #7f9bb5;
+  --header-line: rgba(95, 212, 255, .28); --header-tint: rgba(58, 179, 244, .06); --header-tint-hover: rgba(58, 179, 244, .1);
+  --header-brand: #5fd4ff; --header-brand-glow: 0 0 12px rgba(95, 212, 255, .6); --header-beam: .7;
+  --logo-glow: drop-shadow(0 0 10px rgba(58, 179, 244, .45));
   --surface: rgba(14, 26, 42, 0.62); --surface-solid: #0c1726; --surface-2: rgba(58, 179, 244, 0.05);
   --border: rgba(58, 179, 244, 0.18); --border-strong: rgba(58, 179, 244, 0.32);
   --edge: linear-gradient(135deg, rgba(95, 212, 255, .55), rgba(1, 106, 211, .15) 40%, rgba(255, 255, 255, .04) 60%, rgba(58, 179, 244, .35));
@@ -46,7 +49,10 @@ export const MONIT_PAGE = /* html */ `<!DOCTYPE html>
   :root:where(:not([data-theme="dark"])) {
     color-scheme: light;
     --page: #eaf2fa; --bg-grid: rgba(1, 106, 211, 0.07); --bg-glow-1: rgba(58, 179, 244, 0.35); --bg-glow-2: rgba(228, 2, 5, 0.08);
-    --header: rgba(6, 14, 26, 0.86);
+    --header: rgba(255, 255, 255, 0.82); --header-ink: #06121f; --header-muted: #5a708a;
+    --header-line: rgba(1, 106, 211, .2); --header-tint: rgba(1, 106, 211, .05); --header-tint-hover: rgba(1, 106, 211, .09);
+    --header-brand: #016ad3; --header-brand-glow: none; --header-beam: .45;
+    --logo-glow: drop-shadow(0 0 10px rgba(255, 255, 255, .9)) drop-shadow(0 6px 12px rgba(1, 63, 128, .12));
     --surface: rgba(255, 255, 255, 0.66); --surface-solid: #ffffff; --surface-2: rgba(1, 106, 211, 0.05);
     --border: rgba(1, 106, 211, 0.16); --border-strong: rgba(1, 106, 211, 0.32);
     --edge: linear-gradient(135deg, rgba(58, 179, 244, .7), rgba(255, 255, 255, .6) 45%, rgba(1, 106, 211, .3));
@@ -61,7 +67,10 @@ export const MONIT_PAGE = /* html */ `<!DOCTYPE html>
 :root[data-theme="light"] {
   color-scheme: light;
   --page: #eaf2fa; --bg-grid: rgba(1, 106, 211, 0.07); --bg-glow-1: rgba(58, 179, 244, 0.35); --bg-glow-2: rgba(228, 2, 5, 0.08);
-  --header: rgba(6, 14, 26, 0.86);
+  --header: rgba(255, 255, 255, 0.82); --header-ink: #06121f; --header-muted: #5a708a;
+  --header-line: rgba(1, 106, 211, .2); --header-tint: rgba(1, 106, 211, .05); --header-tint-hover: rgba(1, 106, 211, .09);
+  --header-brand: #016ad3; --header-brand-glow: none; --header-beam: .45;
+  --logo-glow: drop-shadow(0 0 10px rgba(255, 255, 255, .9)) drop-shadow(0 6px 12px rgba(1, 63, 128, .12));
   --surface: rgba(255, 255, 255, 0.66); --surface-solid: #ffffff; --surface-2: rgba(1, 106, 211, 0.05);
   --border: rgba(1, 106, 211, 0.16); --border-strong: rgba(1, 106, 211, 0.32);
   --edge: linear-gradient(135deg, rgba(58, 179, 244, .7), rgba(255, 255, 255, .6) 45%, rgba(1, 106, 211, .3));
@@ -88,31 +97,32 @@ body {
 }
 ::selection { background: rgba(58, 179, 244, .35); }
 
-/* Header: a glass bar with a light-beam bottom edge, navy in both themes. */
+/* Header: a glass bar with a light-beam bottom edge, navy in the dark theme
+   and frosted white in the light one. */
 header {
-  position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center;
+  position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center;
   padding: 10px 24px; background: var(--header); color: var(--header-ink);
   backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
 }
 header::after {
-  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; opacity: .7;
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; opacity: var(--header-beam);
   background: linear-gradient(90deg, transparent, var(--blue-300) 30%, var(--cyan) 50%, var(--blue-300) 70%, transparent);
   box-shadow: 0 0 12px var(--blue-300);
 }
 .brand { display: flex; align-items: center; gap: 12px; }
-/* The short Megh logo. The header is navy in both themes, so the brand's
-   dark-blue M is lightened and the red swoosh brightened to stay readable. */
+/* The full Megh logo, as the samples show it: a blue glow on the navy header,
+   a white rim and a soft shadow on the light one. */
 .logo { display: grid; place-items: center; }
-.logo svg { height: 40px; width: auto; display: block; filter: drop-shadow(0 0 10px rgba(58, 179, 244, .45)); }
-.logo .mark-m { fill: #eaf6ff; }
-.logo .mark-swoosh { fill: #ff2d4a; }
+.logo svg { height: 38px; width: auto; display: block; filter: var(--logo-glow); }
 .brand-divider { width: 1px; align-self: stretch; background: linear-gradient(transparent, var(--blue-300), transparent); }
 .brand h1 { font: 600 14px/1.2 var(--mono); letter-spacing: .08em; text-transform: uppercase; margin: 0;
-  color: var(--cyan); text-shadow: 0 0 12px rgba(95, 212, 255, .6); }
-.brand .target { font: 12px var(--mono); color: var(--header-muted); }
+  color: var(--header-brand); text-shadow: var(--header-brand-glow); }
+/* The watched URL can be long: cut it short, the tooltip has it whole. */
+.brand .target { font: 12px var(--mono); color: var(--header-muted); max-width: 180px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pills { display: flex; gap: 6px; flex-wrap: wrap; }
 .pill { font: 500 10.5px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--header-muted);
-  border: 1px solid rgba(95, 212, 255, .25); background: rgba(58, 179, 244, .06); border-radius: 4px; padding: 3px 8px; }
+  border: 1px solid var(--header-line); background: var(--header-tint); border-radius: 4px; padding: 3px 8px; }
 .spacer { flex: 1; }
 
 /* Buttons and inputs: 6px corners, a glow on hover and focus. */
@@ -126,7 +136,7 @@ button[aria-pressed="true"] { background: var(--gradient); color: #fff; border-c
   box-shadow: 0 0 14px rgba(58, 179, 244, .45); }
 input::placeholder { color: var(--ink-2); opacity: .8; }
 select option { background: var(--surface-solid); color: var(--ink); }
-header button { color: var(--header-ink); background: rgba(58, 179, 244, .06); border-color: rgba(95, 212, 255, .3); }
+header button { color: var(--header-ink); background: var(--header-tint); border-color: var(--header-line); }
 
 .status { display: inline-flex; align-items: center; gap: 7px; font: 600 12px var(--mono); text-transform: uppercase; letter-spacing: .06em; }
 .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
@@ -234,10 +244,10 @@ tbody tr:hover { background: linear-gradient(90deg, rgba(58, 179, 244, .1), tran
 .banner b { color: var(--critical); }
 
 /* Tabs in the header: the kit's button group. */
-.tabs { display: flex; gap: 3px; padding: 3px; border-radius: 9px; border: 1px solid rgba(95, 212, 255, .25); background: rgba(58, 179, 244, .05); }
+.tabs { display: flex; gap: 3px; padding: 3px; border-radius: 9px; border: 1px solid var(--header-line); background: var(--header-tint); }
 header .tabs button { border: 1px solid transparent; background: transparent; color: var(--header-muted); padding: 5px 12px; font-weight: 500;
   box-shadow: none; display: inline-flex; gap: 6px; align-items: center; }
-header .tabs button:hover { color: var(--header-ink); background: rgba(58, 179, 244, .1); border-color: transparent; box-shadow: none; }
+header .tabs button:hover { color: var(--header-ink); background: var(--header-tint-hover); border-color: transparent; box-shadow: none; }
 header .tabs button[aria-selected="true"] { background: var(--gradient); color: #fff; border-color: rgba(95, 212, 255, .5);
   box-shadow: 0 0 14px rgba(58, 179, 244, .45); font-weight: 600; }
 .tabs .n { font: 600 10px/1.6 var(--mono); padding: 0 6px; border-radius: 999px; background: var(--red); color: #fff; box-shadow: 0 0 8px rgba(255, 45, 74, .6); }
@@ -380,9 +390,9 @@ button svg { pointer-events: none; }
 <body>
 <header>
   <div class="brand">
-    <div class="logo">${MEGH_SHORT_LOGO}</div>
+    <div class="logo">${MEGH_LOGO}</div>
     <span class="brand-divider" aria-hidden="true"></span>
-    <div><h1 id="app-name">Megh monitor</h1><div class="target" title="The app being watched">__MEGH_TARGET__</div></div>
+    <div><h1 id="app-name">Megh monitor</h1><div class="target" title="The app being watched: __MEGH_TARGET__">__MEGH_TARGET__</div></div>
   </div>
   <nav class="tabs" role="tablist" aria-label="Views">
     <button role="tab" data-view="overview" aria-selected="true" title="Overview (1)">Overview</button>

@@ -26,7 +26,7 @@ app.useControllers([HomeController]);
 export default app;
 `;
 
-const ENTRY_SEEDER = `import { defineSeeder } from "@meghjs/core";
+const ENTRY_SEEDER = `import { defineSeeder } from "@meghjs/orm";
 
 // \`megh db:seed\` runs this seeder. Call the others from here, in order.
 export default defineSeeder({
@@ -172,6 +172,129 @@ describe("scaffold:auth", () => {
   it("rejects unknown options", async () => {
     expect(await run("scaffold:auth", "--strategy", "oauth", "-y")).toBe(1);
     expect(await run("scaffold:auth", "--roles", "many", "-y")).toBe(1);
+  });
+});
+
+describe("scaffold:auth --social", () => {
+  const migration = (name: string) =>
+    read("src/database/migrations", fs.readdirSync(path.join(tmp, "src/database/migrations")).find((f) => f.includes(name))!);
+
+  it("adds social_accounts, the linking service, the routes, .env keys and @meghjs/oauth", async () => {
+    expect(await run("scaffold:auth", "--strategy", "jwt", "--roles", "multiple", "--social", "github, Google", "-y")).toBe(0);
+
+    expect(migrations()).toContain("create_social_accounts_table.ts");
+    const accounts = migration("create_social_accounts_table");
+    expect(accounts).toContain('table.foreignId("user_id").constrained("users").cascadeOnDelete();');
+    expect(accounts).toContain('table.unique(["provider", "provider_id"]);');
+    // Social-only users: no password, maybe no verified email.
+    const users = migration("create_users_table");
+    expect(users).toContain('table.string("password").nullable();');
+    expect(users).toContain('table.string("email").nullable().unique();');
+
+    const config = read("src/auth/social.ts");
+    expect(config).toContain('import { github, google, type OAuthOptions } from "@meghjs/oauth";');
+    expect(config).toMatch(/github: github\(\),\s+google: google\(\),/);
+    expect(config).not.toContain("callbackPath");
+
+    const service = read("src/services/social-auth.service.ts");
+    expect(service).toContain('if (existing && !email) {');
+    expect(service).toContain("const email = profile.emailVerified ? profile.email : null;");
+    expect(service).toContain("if (user.email_verified_at) return user;");
+    expect(service).toContain("password: null,");
+    expect(service).toContain("await assignRole(user, DEFAULT_ROLE);");
+    expect(service).not.toContain("ApiKey");
+
+    const controller = read("src/controllers/social-auth.controller.ts");
+    for (const route of ['@Get("/:provider")', '@Get("/:provider/callback")', '@Post("/:provider/callback")', '@Post("/social/exchange")', '@Post("/:provider/token")']) {
+      expect(controller).toContain(route);
+    }
+    // Anyone can post to these two: each has its own limit.
+    expect(controller.match(/@RateLimit\(\{ max: 10, window: "1m" \}\)/g)).toHaveLength(2);
+    // AuthService hands out the same response as /auth/login.
+    const auth = read("src/services/auth.service.ts");
+    expect(auth).toContain("  async issue(user: Row<User>) {");
+    expect(auth).toContain("  async issueFor(userId: number) {");
+
+    const app = read("src/app.ts");
+    expect(app).toContain("import { oauthOptions } from './auth/social';");
+    expect(app).toContain("app.useOAuth(oauthOptions());");
+    expect(app).toContain("app.useControllers([HomeController, AuthController, SocialAuthController]);");
+
+    const env = read(".env");
+    expect(env).toMatch(/^OAUTH_SECRET=[0-9a-f]{64}$/m);
+    expect(env).toContain("APP_URL=http://localhost:4000");
+    for (const key of ["GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "OAUTH_RETURN_ORIGINS"]) {
+      expect(env).toMatch(new RegExp(`^${key}=$`, "m"));
+    }
+    expect(JSON.parse(read("package.json")).dependencies["@meghjs/oauth"]).toMatch(/^[~^]?\d/);
+  });
+
+  it("revokes API keys when it claims an account, and keeps .env.example without secrets", async () => {
+    write(".env.example", "PORT=3000\n");
+    expect(await run("scaffold:auth", "--strategy", "api-key", "--social", "apple", "-y")).toBe(0);
+    expect(read("src/services/social-auth.service.ts")).toContain(
+      'await ApiKey.where("user_id", user.id!).whereNull("revoked_at").update({ revoked_at: new Date() });',
+    );
+    const example = read(".env.example");
+    expect(example).toMatch(/^OAUTH_SECRET=$/m);
+    for (const key of ["APPLE_CLIENT_ID", "APPLE_TEAM_ID", "APPLE_KEY_ID", "APPLE_PRIVATE_KEY"]) {
+      expect(example).toMatch(new RegExp(`^${key}=$`, "m"));
+    }
+  });
+
+  it("works with an existing users table whose password and email are NOT NULL", async () => {
+    write(
+      "src/database/migrations/20250101000000_create_users_table.ts",
+      `import { defineMigration } from "@meghjs/orm";
+
+export default defineMigration({
+  async up(schema) {
+    await schema.create("users", (table) => {
+      table.id();
+      table.string("name");
+      table.string("email").unique();
+      table.string("password");
+      table.timestamps();
+    });
+  },
+  async down(schema) {
+    await schema.drop("users");
+  },
+});
+`,
+    );
+    expect(await run("scaffold:auth", "--strategy", "jwt", "--social", "github", "-y")).toBe(0);
+    const service = read("src/services/social-auth.service.ts");
+    // A random secret nobody knows instead of NULL, and a verified email is required.
+    expect(service).toContain("password: await this.unusablePassword(),");
+    expect(service).toContain("if (!email) {");
+    // No email_verified_at column: linking by verified email always drops the old password.
+    expect(service).not.toMatch(/user\.email_verified_at|email_verified_at:/);
+    expect(service).toContain("user.password = await this.unusablePassword();");
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("users.email is NOT NULL"));
+  });
+
+  it("puts the callback under the app's global prefix", async () => {
+    write("src/app.ts", APP.replace("app.useMeghORM();", "app.useMeghORM();\napp.setGlobalPrefix('/api/');"));
+    expect(await run("scaffold:auth", "--strategy", "jwt", "--social", "github", "-y")).toBe(0);
+    const config = read("src/auth/social.ts");
+    expect(config).toContain('callbackPath: "/api/auth/:provider/callback",');
+    expect(config).toContain("http://localhost:3000/api/auth/github/callback");
+  });
+
+  it("leaves plain scaffold:auth as it was", async () => {
+    expect(await run("scaffold:auth", "--strategy", "jwt", "-y")).toBe(0);
+    expect(exists("src/auth/social.ts")).toBe(false);
+    expect(exists("src/services/social-auth.service.ts")).toBe(false);
+    expect(read("src/services/auth.service.ts")).toContain("  private async issue(user: Row<User>) {");
+    expect(read("src/app.ts")).not.toContain("useOAuth");
+    expect(JSON.parse(read("package.json")).dependencies).toBeUndefined();
+  });
+
+  it("rejects unknown providers", async () => {
+    expect(await run("scaffold:auth", "--social", "myspace", "-y")).toBe(1);
+    expect(await run("scaffold:auth", "--social", ",", "-y")).toBe(1);
+    expect(exists("src/auth/social.ts")).toBe(false);
   });
 });
 

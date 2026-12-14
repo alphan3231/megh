@@ -1,0 +1,60 @@
+@extends('layouts.app')
+
+@section('title', 'Permissions')
+
+@section('content')
+  <div class="m-page-header">
+    <div>
+      <h1 class="m-page-title">Permissions</h1>
+      <p class="m-page-subtitle">What a role can do. Grant them on a role's edit page.</p>
+    </div>
+    <a href="/permissions/create" class="m-btn m-btn-primary"><svg class="m-icon"><use href="#i-plus"/></svg> New permission</a>
+  </div>
+
+  <div class="m-stack">
+    @foreach(groups as entry)
+      <div class="m-card">
+        <div class="m-card-header"><h3 class="m-mono">{{ entry[0] }}</h3></div>
+        <div class="m-table-wrap">
+          <table class="m-table">
+            <thead><tr><th>Name</th><th>Slug</th><th>Description</th><th>Granted by</th><th></th></tr></thead>
+            <tbody>
+              @foreach(entry[1] as permission)
+                <tr>
+                  <td>
+                    <strong>{{ permission.name }}</strong>
+                    @if(system.includes(permission.slug))
+                      <span class="m-badge" title="The app checks this permission"><svg class="m-icon"><use href="#i-lock"/></svg> System</span>
+                    @endif
+                  </td>
+                  <td><code>{{ permission.slug }}</code></td>
+                  <td class="m-muted">{{ permission.description ?? '' }}</td>
+                  <td>
+                    @foreach(permission.roles as role)
+                      <span class="m-badge {{ role.slug === 'admin' ? 'm-badge-accent' : 'm-badge-brand' }}">{{ role.name }}</span>
+                    @endforeach
+                    @if(permission.roles.length === 0)<span class="m-muted">No role</span>@endif
+                  </td>
+                  <td>
+                    <div class="m-row m-row-end m-row-nowrap m-gap-1">
+                      <a href="/permissions/{{ permission.id }}/edit" class="m-btn m-btn-sm"><svg class="m-icon"><use href="#i-edit"/></svg> Edit</a>
+                      @can('delete-permission', permission)
+                        <form method="post" action="/permissions/{{ permission.id }}"
+                          data-confirm="Delete the {{ permission.name }} permission? Roles that grant it will lose it.">
+                          @method('DELETE')
+                          <button class="m-btn m-btn-sm m-btn-icon m-btn-danger-light" type="submit" aria-label="Delete {{ permission.name }}">
+                            <svg class="m-icon"><use href="#i-trash"/></svg>
+                          </button>
+                        </form>
+                      @endcan
+                    </div>
+                  </td>
+                </tr>
+              @endforeach
+            </tbody>
+          </table>
+        </div>
+      </div>
+    @endforeach
+  </div>
+@endsection

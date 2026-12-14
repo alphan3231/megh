@@ -1,0 +1,26 @@
+@extends('layouts.auth')
+
+@section('title', 'Create account')
+
+@section('panel')
+  <h2>Join {{ appName }}</h2>
+  <p>New accounts get the User role: the dashboard and your own profile. An administrator can give you more.</p>
+@endsection
+
+@section('content')
+  <form class="m-card m-card-body m-stack" method="post" action="/register">
+    <h3 class="m-m-0">Create account</h3>
+    <x-field name="name" label="Your name" icon="user" autocomplete="name" placeholder="First and last name"
+      :value="form.old('name')" :error="form.error('name')" />
+    <x-field name="email" label="Email" type="email" icon="mail" autocomplete="email"
+      :value="form.old('email')" :error="form.error('email')" />
+    <x-field name="password" label="Password" type="password" autocomplete="new-password"
+      placeholder="At least 8 characters" help="Passwords must be at least 8 characters."
+      :error="form.error('password')" />
+    <x-field name="password_confirmation" label="Re-enter password" type="password"
+      autocomplete="new-password" :error="form.error('password_confirmation')" />
+
+    <button class="m-btn m-btn-primary m-btn-block" type="submit">Create your account</button>
+    <p class="m-auth-foot m-m-0">Already have an account? <a href="/login">Sign in</a></p>
+  </form>
+@endsection

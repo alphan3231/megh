@@ -1,0 +1,41 @@
+{{-- Create (permission is null) and edit share this form. --}}
+@extends('layouts.app')
+
+@section('title', permission ? 'Edit ' + permission.name : 'New permission')
+
+@section('content')
+  <div class="m-page-narrow">
+    <nav class="m-breadcrumb m-mb-1"><a href="/permissions">Permissions</a><span class="m-sep">/</span><span class="m-current">{{ permission ? permission.name : 'New permission' }}</span></nav>
+    <div class="m-page-header">
+      <h1 class="m-page-title">{{ permission ? 'Edit permission' : 'New permission' }}</h1>
+    </div>
+
+    <form class="m-card m-card-body m-stack" method="post" action="{{ permission ? '/permissions/' + permission.id : '/permissions' }}">
+      @if(permission)
+        @method('PUT')
+      @endif
+
+      @if(isSystem)
+        <div class="m-alert m-alert-info"><svg class="m-icon"><use href="#i-lock"/></svg><div>The app checks this permission by its slug, so only the name and description can change.</div></div>
+      @endif
+
+      <x-field name="name" label="Name" icon="tag" placeholder="e.g. Export reports"
+        :value="form.old('name', permission?.name)" :error="form.error('name')" />
+      <x-field name="slug" label="Slug" icon="code" placeholder="e.g. reports.export"
+        help="The part before the dot groups it. Routes and views check it by this slug."
+        :value="form.old('slug', permission?.slug)" :error="form.error('slug')" />
+
+      <div class="m-field">
+        <label class="m-label" for="description">Description</label>
+        <textarea class="m-textarea {{ form.invalid('description') }}" id="description" name="description"
+          rows="3">{{ form.old('description', permission?.description ?? '') }}</textarea>
+        @if(form.error('description'))<span class="m-help is-danger">{{ form.error('description') }}</span>@endif
+      </div>
+
+      <div class="m-row">
+        <button class="m-btn m-btn-primary" type="submit">{{ permission ? 'Save changes' : 'Create permission' }}</button>
+        <a href="/permissions" class="m-btn m-btn-ghost">Cancel</a>
+      </div>
+    </form>
+  </div>
+@endsection

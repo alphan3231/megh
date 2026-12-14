@@ -1,6 +1,6 @@
 ---
 title: Megh with React
-description: Build a full-stack React app with Megh using Inertia.js and Fast Refresh, @react islands in Vista views, or a decoupled Vite SPA.
+description: Build a full-stack React app with Megh using Inertia.js and Fast Refresh, @react islands in Megh Template views, or a decoupled Vite SPA.
 ---
 
 # Megh with React
@@ -9,7 +9,7 @@ Megh supports React in three ways:
 
 1. **Integrated Inertia.js SPA** — React pages with Vite Fast Refresh and
    server-driven routing (`--inertia react`).
-2. **React islands in Vista views** — embed interactive React components inside
+2. **React islands in Megh Template views** — embed interactive React components inside
    server-rendered `.megh.html` pages using `@react(...)`.
 3. **Decoupled React SPA** (or [Next.js](/advanced/starter-kits/nextjs)) —
    separate frontend calling Megh's REST API.
@@ -116,7 +116,7 @@ When `frontend/app.tsx` is loaded through `@vite`, Megh automatically injects
 the React Fast Refresh preamble during `megh serve` so component state is
 preserved on edits.
 
-## Option 2: `@react` islands inside Vista views
+## Option 2: `@react` islands inside Megh Template views
 
 If most of your app is server-rendered HTML and only a few widgets need React,
 use `--mvc` and mount components with `@react` inside `.megh.html` views. See

@@ -140,6 +140,12 @@ logout(@Session() session: MeghSession) {
 }
 ```
 
+`useSession()` also parses `application/x-www-form-urlencoded` bodies, what a
+plain `<form method="post">` sends, so the login form fills `@Body()` and a
+logout button needs nothing extra. The hidden `_token` and `_method` fields are
+dropped. If your app registers its own parser for that type, such as
+`@fastify/formbody`, yours is used instead.
+
 Always call `regenerate()` on login. Without it, someone who planted a session
 ID in the victim's browser before login (session fixation) would share the
 logged-in session.
@@ -175,7 +181,7 @@ Your own exception filters run first, so one that handles 401 itself wins.
 ## Gates
 
 For resource-level permission checks (`gate.authorize()`, `gate.authorizeAsync()`)
-and `@can` / `@cannot` directives in Vista views, see the dedicated
+and `@can` / `@cannot` directives in Megh Template views, see the dedicated
 [Gates](/core-concept/gates) guide.
 
 ## In views

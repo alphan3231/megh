@@ -386,7 +386,7 @@ Serve a folder with
 
 #### Views
 
-Vista HTML templates with layouts, includes, stacks and `<x-component>`
+HTML views with Megh Template: layouts, includes, stacks and `<x-component>`
 tags. `@react` embeds React components that mount in the browser.
 
 ```typescript
@@ -515,13 +515,15 @@ claude mcp add megh -- npx -y @meghjs/mcp
 
 ## Packages
 
-| Package                                                      | Purpose                              |
-| ------------------------------------------------------------ | ------------------------------------ |
-| [`@meghjs/core`](https://www.npmjs.com/package/@meghjs/core) | The framework                        |
-| [`@meghjs/cli`](https://www.npmjs.com/package/@meghjs/cli)   | The `megh` command                   |
-| [`@meghjs/ai`](https://www.npmjs.com/package/@meghjs/ai)     | Routes as LLM tools                  |
-| [`@meghjs/mcp`](https://www.npmjs.com/package/@meghjs/mcp)   | MCP server for building Megh apps    |
-| [`@meghjs/data`](https://www.npmjs.com/package/@meghjs/data) | TypeORM and Knex integrations        |
+| Package                                                        | Purpose                                               |
+| -------------------------------------------------------------- | ----------------------------------------------------- |
+| [`@meghjs/core`](https://www.npmjs.com/package/@meghjs/core)   | The framework                                         |
+| [`@meghjs/orm`](https://www.npmjs.com/package/@meghjs/orm)     | MeghORM: models, migrations, seeders                  |
+| [`@meghjs/oauth`](https://www.npmjs.com/package/@meghjs/oauth) | Sign in with GitHub, Google and other OAuth providers |
+| [`@meghjs/cli`](https://www.npmjs.com/package/@meghjs/cli)     | The `megh` command                                    |
+| [`@meghjs/ai`](https://www.npmjs.com/package/@meghjs/ai)       | Routes as LLM tools                                   |
+| [`@meghjs/mcp`](https://www.npmjs.com/package/@meghjs/mcp)     | MCP server for building Megh apps                     |
+| [`@meghjs/data`](https://www.npmjs.com/package/@meghjs/data)   | TypeORM and Knex integrations                         |
 
 ## Support Megh
 

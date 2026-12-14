@@ -94,7 +94,7 @@ validated against `CreateUserDto` before the handler runs, and with
 ## How it's built
 
 - **On Fastify.** Megh adds structure on top of Fastify rather than replacing
-  it. Any Fastify plugin works through `app.registerFastifyPlugin()`.
+  it. Any Fastify plugin works through `app.useFastifyPlugin()`.
 - **Install only what you use.** Integrations such as CORS, OpenAPI, uploads,
   Redis and Socket.IO are optional peer dependencies. If one is missing, the
   `use*` call tells you what to install.
@@ -123,7 +123,7 @@ breaking changes, each with an upgrade guide. See the
 [versioning policy](/reference/versioning) and
 [upcoming changes](/getting-started/upgrading-next).
 
-> **On 0.8.x?** See [Upgrading to 0.9](/getting-started/upgrading-0.9).
+> **On 0.9.x?** See [Upgrading to 0.10](/getting-started/upgrading-0.10).
 
 > **On 0.5.x?** See [Upgrading to 0.6](/getting-started/upgrading-0.6).
 

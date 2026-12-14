@@ -1,0 +1,44 @@
+{{--
+  A labelled input with its validation message:
+  <x-field name="email" label="Email" type="email" icon="mail" :value="form.old('email')" :error="form.error('email')" />
+
+  `icon` is a kit sprite name (views/partials/icons.megh.html, without "i-").
+  Password inputs get the kit's show-password button instead of an icon.
+
+  Components only see their props, so the value and error are passed in.
+  Optional props are read with `typeof`, because a prop that wasn't passed
+  isn't defined at all.
+--}}
+@js
+  const inputType = typeof type !== 'undefined' ? type : 'text';
+  const message = typeof error !== 'undefined' ? error : null;
+  const current = typeof value !== 'undefined' && value !== null ? value : '';
+  const iconName = typeof icon !== 'undefined' ? icon : null;
+  const isPassword = inputType === 'password';
+@endjs
+<div class="m-field">
+  <label class="m-label" for="{{ name }}">{{ label }}</label>
+  <div class="{{ isPassword ? 'm-input-action' : iconName ? 'm-input-icon' : '' }}">
+    @if(iconName && !isPassword)
+      <svg class="m-icon"><use href="#i-{{ iconName }}"/></svg>
+    @endif
+    <input
+      class="m-input {{ message ? 'is-danger' : '' }}"
+      id="{{ name }}"
+      name="{{ name }}"
+      type="{{ inputType }}"
+      value="{{ isPassword ? '' : current }}"
+      @if(message) aria-invalid="true" aria-describedby="{{ name }}-help" @endif
+      @isset(placeholder) placeholder="{{ placeholder }}" @endisset
+      @isset(autocomplete) autocomplete="{{ autocomplete }}" @endisset
+    >
+    @if(isPassword)
+      <button type="button" class="m-input-action-btn" data-reveal aria-label="Show password"><svg class="m-icon"><use href="#i-eye"/></svg></button>
+    @endif
+  </div>
+  @if(message)
+    <span class="m-help is-danger" id="{{ name }}-help">{{ message }}</span>
+  @elseif(typeof help !== 'undefined')
+    <span class="m-help">{{ help }}</span>
+  @endif
+</div>
