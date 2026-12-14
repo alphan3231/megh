@@ -3,6 +3,19 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.10.0](https://github.com/meghjs/megh/compare/v0.10.0-next.3...v0.10.0) (2026-12-14)
+
+- feat(core)!: rename registerFastifyPlugin to useFastifyPlugin, accept an array ([0044e8e](https://github.com/meghjs/megh/commit/0044e8e3acf74b952fc8a4ff4090f169cff7961b))
+
+### Bug Fixes
+
+- **core:** useSession() parses urlencoded form posts ([c700591](https://github.com/meghjs/megh/commit/c70059102a4acd178bc364290fcaffcc7cc6d20a))
+
+### BREAKING CHANGES
+
+- app.registerFastifyPlugin() is removed. Use
+  app.useFastifyPlugin(); the arguments are the same.
+
 # [0.10.0-next.3](https://github.com/meghjs/megh/compare/v0.10.0-next.2...v0.10.0-next.3) (2026-12-12)
 
 **Note:** Version bump only for package @meghjs/core
