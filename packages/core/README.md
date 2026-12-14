@@ -9,8 +9,10 @@ Megh is a TypeScript-first web framework built on top of [Fastify](https://fasti
 > **Formerly Avleon.** `@avleon/*` is now `@meghjs/*`. See
 > [Moving from Avleon to Megh](https://meghjs.github.io/getting-started/upgrading-megh).
 
-> **Upgrading from 0.2?** 0.3 has breaking changes in authorization, validation,
-> pagination, file storage and dependencies. See [Upgrading to 0.3](#upgrading-to-03).
+> **Upgrading to 0.10?** The ORM moved to `@meghjs/orm`, the Redis, RabbitMQ and
+> BullMQ clients are optional installs, and `registerFastifyPlugin()` is now
+> `useFastifyPlugin()`. Run `npx @meghjs/cli@latest upgrade`, or see
+> [Upgrading](#upgrading).
 
 ---
 
@@ -47,8 +49,7 @@ Megh is a TypeScript-first web framework built on top of [Fastify](https://fasti
 - [Route Mapping (Functional Style)](#route-mapping-functional-style)
 - [Testing](#testing)
 - [Production](#production)
-- [Upgrading to 0.3](#upgrading-to-03)
-- [Known Issues in 0.3.0](#known-issues-in-030)
+- [Upgrading](#upgrading)
 - [Roadmap to 1.0.0](#roadmap-to-100)
 - [License](#license)
 
@@ -62,10 +63,11 @@ Megh is a TypeScript-first web framework built on top of [Fastify](https://fasti
 - ✅ **Validation** — request DTOs validated and whitelisted by Megh's own compiled decorators (class-validator-compatible, no extra packages)
 - 🚨 **Error handling** — HTTP exceptions and pluggable exception filters
 - ❤️ **Health checks & request IDs** — `/health` and `/ready` probes, an `x-request-id` on every response and log line
-- 🔑 **Authentication** — pluggable handler that populates `request.user`
+- 🔑 **Authentication** — one or more pluggable handlers that populate `request.user`
+- 🌐 **Social sign-in** — Google, GitHub, Microsoft, Apple and more with [`@meghjs/oauth`](https://www.npmjs.com/package/@meghjs/oauth)
 - 🔒 **Authorization** — deny-by-default `@Authorized` routes
 - 📁 **File uploads** — multipart support with safe, confined storage
-- 🧬 **Models & migrations** — decorator models, a query builder and a schema builder for migrations, all type-safe
+- 🧬 **Models & migrations** — MeghORM in [`@meghjs/orm`](https://www.npmjs.com/package/@meghjs/orm): decorator models, a query builder and migrations, all type-safe
 - 🗄️ **Database** — TypeORM and Knex integrations with one pagination shape
 - ⚙️ **Config** — typed, environment-aware config classes
 - 📣 **Events** — typed events with queued delivery and Socket.IO broadcast
@@ -75,6 +77,7 @@ Megh is a TypeScript-first web framework built on top of [Fastify](https://fasti
 - 🗃️ **Caching** — in-memory or Redis, with TTL and tag-based invalidation
 - 📝 **Logging** — structured JSON logs via [pino](https://getpino.io)
 - 🔌 **WebSocket** — Socket.IO integration
+- 🧩 **Fastify plugins** — register any Fastify plugin with `app.useFastifyPlugin()`
 - 🧪 **Testing** — built-in test utilities
 
 ---
@@ -130,6 +133,8 @@ feature needs one:
 | MeghORM (`useMeghORM`)                                           | `npm i @meghjs/orm` + a driver (`pg`, `mysql2`, `better-sqlite3`, or `tedious tarn`) |
 | Redis messaging, queues or cache                                 | `npm i @redis/client` (queues on Redis also need `bullmq`)                           |
 | RabbitMQ messaging                                               | `npm i amqplib`                                                                      |
+| Kafka messaging                                                  | `npm i @confluentinc/kafka-javascript`                                               |
+| Social sign-in                                                   | `npm i @meghjs/oauth`                                                                |
 | TypeORM                                                          | `npm i typeorm` + a driver (`pg`, `mysql2`, `sqlite3`, `better-sqlite3`, `mssql`)    |
 | Knex                                                             | `npm i knex` + a driver                                                              |
 | Mail over SMTP                                                   | `npm i nodemailer` (the SendGrid, Mailgun, Postmark and Resend mailers need nothing) |
@@ -142,9 +147,12 @@ feature needs one:
 
 ### Module format
 
-`@meghjs/core` ships a single CommonJS build. ESM projects can still
-`import { ... } from '@meghjs/core'`. Only the package root is exported:
-deep imports such as `@meghjs/core/dist/...` are not supported.
+Megh apps can be ESM (`"type": "module"`) or CommonJS: pick one with
+`megh new --module esm` or `--module commonjs`. `@meghjs/core` itself ships a
+single CommonJS build that both can `import { ... } from '@meghjs/core'`.
+Import from the package root only: deep imports such as
+`@meghjs/core/dist/...` are not supported, and `@meghjs/core/internal` is for
+Megh's own packages.
 
 ---
 
@@ -395,6 +403,16 @@ class MeController {
 
 Returning `null` leaves `request.user` unset. Authentication only identifies
 the caller; rejecting anonymous requests is the job of authorization.
+
+Several schemes? Pass an ordered array, tried in turn, or a named map and pick
+one per controller or route with `@Authenticate('jwt')`:
+
+```typescript
+app.useAuthentication({
+  session: SessionAuthentication,
+  jwt: JwtAuthentication,
+});
+```
 
 ---
 
@@ -824,9 +842,7 @@ MEGH_QUEUE_TRANSPORT=redis
 MEGH_MESSAGING_URL=redis://127.0.0.1:6379
 ```
 
-A queue both produces and consumes jobs. Name each job with `@JobHandler`. In
-0.3.0 the class needs an explicit constructor that calls `super()` (see
-[Known Issues](#known-issues-in-030)):
+A queue both produces and consumes jobs. Name each job with `@JobHandler`:
 
 ```typescript
 import { MeghQueue, Queue, JobHandler, Job } from "@meghjs/core";
@@ -840,10 +856,6 @@ type EmailPayload = { userId: number; email: string };
   worker: { concurrency: 5 },
 })
 export class EmailQueue extends MeghQueue<EmailPayload> {
-  constructor() {
-    super();
-  }
-
   @JobHandler("welcome")
   async sendWelcome(job: Job<EmailPayload>) {
     await mailer.send(job.data.email, "Welcome!");
@@ -1299,41 +1311,29 @@ dispatches jobs without Redis.
 
 ---
 
-## Upgrading to 0.3
+## Upgrading
 
-| Area            | Change                                                                                                                                                                                                                                                                                                     |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dependencies    | `@fastify/cors`, `@fastify/multipart`, `@fastify/static`, `@fastify/swagger`, `@fastify/swagger-ui`, `@scalar/fastify-api-reference`, `fastify-socket.io`, `class-validator`, `class-transformer` and `pino-pretty` are now peer dependencies. Install the ones you use ([table](#optional-dependencies)). |
-| Package         | CommonJS only, with an `exports` map. Deep imports (`@meghjs/core/dist/...`) no longer resolve. License is now MIT.                                                                                                                                                                                        |
-| Environment     | `isDevelopment()` requires `NODE_ENV=development`; unset now means production.                                                                                                                                                                                                                             |
-| Authorization   | `@Authorized` is deny-by-default. An authorizer that returns `false` now denies. `AuthorizeMiddleware`, `AppAuthorization`, `AuthHandler` and `AuthReturnTypes` were removed. Use a plain `@CanAuthorize` class with an `authorize()` method.                                                              |
-| Validation      | Unknown DTO properties are rejected with 400. Handlers receive DTO instances. The error body is now `{ code, status, message, errors[] }` (was `{ code, error: "ValidationError", errors }`).                                                                                                              |
-| Pagination      | All paginators return `{ data, meta: { total, page, perPage, lastPage, next, prev } }` and take `{ page, perPage }`.                                                                                                                                                                                       |
-| File storage    | Random filenames, `overwrite: false`, extension allowlist and 50 MB limit by default. `save` options use `saveAs` (not `as`). `download`/`downloadAs`/`getUploadFile` resolve paths relative to `baseDir`. `UploadFileFromRequest`'s `dest` is now a string path.                                          |
-| Events          | `dispatch` takes an `MeghEvent` instance. Kafka and RabbitMQ broadcast throw. Socket broadcast requires `useSocketIo()`. `getListeners` takes a class or event, and `flushOnce` was removed.                                                                                                               |
-| Queues          | `@MeghWorker` no longer starts on import; register with `app.useWorker([...])`.                                                                                                                                                                                                                            |
-| Cache           | The memory store is per instance and TTL is enforced.                                                                                                                                                                                                                                                      |
-| Logging         | JSON by default; pretty only in development with `pino-pretty` installed.                                                                                                                                                                                                                                  |
-| Results         | `Results.Ok(x)` now serializes as `{ headers, data, statusCode }`.                                                                                                                                                                                                                                         |
-| Removed exports | `registerKnex`, `FEATURE_KEY`, `uuid`, `getLineNumber`, `MatchLocation`, `extrctParamFromUrl`, `findDuplicates`, `isClassValidator`, `validateRequestBody`, `OkOptions`, `Results.code`, `KafkaBroadcastOption`, `RabbitMqBroadcastOption`, and `ControllerOptions.version`/`since`/`meta`.                |
+The `@meghjs` packages share one version number: upgrade them together. Minor
+releases before 1.0 can contain breaking changes, and each has a guide.
+`npx @meghjs/cli@latest upgrade` makes most of the changes for you.
 
----
+0.10 in short:
 
-## Known Issues in 0.3.0
+- **MeghORM is its own package.** Install `@meghjs/orm` and import models,
+  migrations and `useMeghORM` from it instead of `@meghjs/core`.
+- **Messaging clients are optional.** Install `@redis/client`, `amqplib` or
+  `bullmq` for the transport you use.
+- **`registerFastifyPlugin()` is now `useFastifyPlugin()`**, and it takes an
+  array too.
+- **Authorization is fail-closed.** `authorize()` must return `true` to allow a
+  request. Route and feature middleware now runs after authentication.
 
-These are regressions or gaps in 0.3.0 that are expected to be fixed in a patch release:
-
-- **`@Repository` and `@Queue` classes without an explicit constructor break
-  under dependency injection.** Add `constructor() { super(); }`.
-- **Status codes from `Results.Created`, `Results.NoContent`,
-  `Results.NotFound`, `HttpResponse.Created` and `@HttpCode` are not applied.**
-  The response is 200. Throw `HttpExceptions` to send error statuses. Fixed in 0.5.5.
-- **`@Body()`/`@Query()` DTOs are missing from the generated OpenAPI document.**
-  Validation still runs. Describe them with `@OpenApi({ requestBody, query })`
-  for now.
-- **`@All()` crashes `app.run()`.** Fixed in 0.5.5.
-- **Upload policy violations return 500**, not 400 or 413.
-- **`app.run()` has no `host` option.** The server binds to localhost. Fixed in 0.5.5.
+Guides: [0.10](https://meghjs.github.io/getting-started/upgrading-0.10) ·
+[0.9](https://meghjs.github.io/getting-started/upgrading-0.9) ·
+[0.8](https://meghjs.github.io/getting-started/upgrading-0.8) ·
+[0.7](https://meghjs.github.io/getting-started/upgrading-0.7) ·
+[0.6](https://meghjs.github.io/getting-started/upgrading-0.6) ·
+[0.3](https://meghjs.github.io/getting-started/upgrading).
 
 ---
 
