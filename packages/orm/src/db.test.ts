@@ -230,7 +230,9 @@ describe("DB.table reads", () => {
 
   it("caps a model query's page and cursor page size too", async () => {
     class Member extends Model {
-      static table = "members";
+      static readonly table = "members";
+      declare id: number;
+      declare name: string;
     }
     await DB.table("members").insert(Array.from({ length: 150 }, (_, i) => ({ name: `m${i}` })));
     expect((await Member.query().orderBy("id").paginate({ perPage: 1_000_000 })).data).toHaveLength(100);
