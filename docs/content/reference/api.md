@@ -287,9 +287,12 @@ class-transformer, if it is installed.
 | `Paginated` | function and interface | As a type, `{ data: T[]; meta: PaginationMeta }`. As a function, `Paginated(Item)` marks a page of `Item` for OpenAPI: `@ApiResponse(200, Paginated(User))`. |
 | `PaginationMeta` | interface | `{ total, page, perPage, lastPage, next, prev }`. |
 | `PageRequest` | interface | `{ page?, perPage? }`, plus the deprecated `limit`, `take` and `skip`. |
-| `normalizePageRequest` | function | Resolve a `PageRequest` into `{ page, perPage, offset }`. |
+| `normalizePageRequest` | function | Resolve a `PageRequest` into `{ page, perPage, offset }`, with `perPage` capped (default 100) and `page` kept to a safe integer. |
+| `setPaginationLimits` | function | `setPaginationLimits({ perPage?, maxPerPage? })`: the default page size (10) and the largest one a request may ask for (100). |
+| `paginationLimits` | function | The current `{ perPage, maxPerPage }`. |
 | `buildPaginationMeta` | function | `buildPaginationMeta(total, page, perPage): PaginationMeta`. |
 | `DEFAULT_PER_PAGE` | const | `10`. |
+| `DEFAULT_MAX_PER_PAGE` | const | `100`. |
 | `PAGINATED_ITEM` | const | Symbol used by `Paginated(Item)`. |
 | `PaginationResult` | type | Deprecated alias of `Paginated<T>`. |
 | `List` | class | Small in-memory list with async `Find` and `FindOne`. `List.from(items)`. |

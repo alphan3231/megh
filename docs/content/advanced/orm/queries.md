@@ -241,6 +241,24 @@ It orders by the primary key by default; pass `column` (it must be unique)
 and `direction: 'desc'` to change that. An invalid cursor throws a 400
 `BadRequestException`.
 
+#### Page size limit
+
+`page` and `perPage` usually come straight from the query string, so every
+`paginate()`, `simplePaginate()` and `cursorPaginate()` caps them: a page
+holds at most **100** rows (`?perPage=1000000` gets 100), and `page` is kept
+to a safe integer (`?page=1e308` gets an empty page, not a database error).
+Change the cap, and the default page size of 10, once at startup:
+
+```ts
+import { setPaginationLimits } from '@meghjs/core';
+
+setPaginationLimits({ maxPerPage: 500, perPage: 25 });
+```
+
+The cap applies to collections and repositories too. To export a whole
+table, read it in parts with `chunk()` (see [Large results](#large-results))
+instead of raising the cap.
+
 ### Large results
 
 `get()` loads every matching row into memory. For big tables, read them a
