@@ -496,7 +496,7 @@ export function renderAuthService(plan: AuthPlan, p: Paths): string {
 export function renderAuthController(plan: AuthPlan, p: Paths): string {
   const file = "src/controllers/auth.controller.ts";
   const api = usesApiKeys(plan);
-  const core = ["Controller", "AuthUser", "Authorized", "Body", "Get", "Post", ...(api ? ["Delete", "Param"] : [])].sort();
+  const core = ["Controller", "AuthUser", "Authorized", "Body", "Get", "Post", "RateLimit", ...(api ? ["Delete", "Param"] : [])].sort();
   const dtos = ["LoginDto", "RegisterDto", ...(api ? ["CreateApiKeyDto"] : [])].sort();
   return lines(
     `import { ${core.join(", ")}, type Row } from "@meghjs/core";`,
@@ -508,12 +508,20 @@ export function renderAuthController(plan: AuthPlan, p: Paths): string {
     `export class AuthController {`,
     `  constructor(private readonly authService: AuthService) {}`,
     ``,
+    `  /** At most 5 sign-ups per client every 15 minutes (429 after), against account spam. */`,
     `  @Post("/register")`,
+    `  @RateLimit({ max: 5, window: "15m" })`,
     `  register(@Body() body: RegisterDto) {`,
     `    return this.authService.register(body);`,
     `  }`,
     ``,
+    `  /**`,
+    `   * At most 5 attempts per client a minute (429 after), against password`,
+    `   * guessing; each attempt also costs a password hash. Behind a proxy, set`,
+    `   * trustProxy so clients are told apart by their own address.`,
+    `   */`,
     `  @Post("/login")`,
+    `  @RateLimit({ max: 5, window: "1m" })`,
     `  login(@Body() body: LoginDto) {`,
     `    return this.authService.login(body);`,
     `  }`,

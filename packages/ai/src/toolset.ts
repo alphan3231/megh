@@ -282,13 +282,23 @@ export function buildRequest(
       error: `unknown argument${unknown.length > 1 ? "s" : ""} ${unknown.map((k) => `"${k}"`).join(", ")}. Expected: ${[...known].join(", ") || "none"}.`,
     };
 
-  let url = tool.url;
+  // Each `:name` segment of the route becomes its argument, encoded. A value
+  // of "." or ".." is refused: the URL would be normalised to another route
+  // (`/users/../admin`), escaping the tool's allowlist and `confirm`.
+  const values = new Map<string, string>();
   for (const p of layout.path) {
     const v = a[p];
     if (v === undefined || v === null || v === "")
       return { error: `missing required argument "${p}".` };
-    url = url.replace(`:${p}`, encodeURIComponent(String(v)));
+    const value = String(v);
+    if (value === "." || value === "..")
+      return { error: `argument "${p}" can't be "${value}".` };
+    values.set(p, encodeURIComponent(value));
   }
+  // Replace whole parameter names only, so `:a` never matches inside `:ab`.
+  const url = tool.url.replace(/:([A-Za-z_$][\w$]*)/g, (whole, name: string) =>
+    values.get(name) ?? whole,
+  );
 
   const query: Record<string, string | string[]> = {};
   for (const q of layout.query) {

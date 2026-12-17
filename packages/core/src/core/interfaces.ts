@@ -180,6 +180,12 @@ export type CacheOptions = {
   provider: "memory" | "redis";
   /** Redis connection, with `provider: "redis"`. Megh opens and closes it. */
   redis?: RedisConnectionOptions;
+  /**
+   * With `provider: "memory"`: the most entries the store keeps. Past it, the
+   * least recently used entry is dropped, so keys built from user input
+   * can't grow memory without bound. Default 10000; `Infinity` for no limit.
+   */
+  maxEntries?: number;
 };
 
 /** Options for `app.run(port, options)`. */

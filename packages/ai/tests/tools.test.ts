@@ -241,6 +241,61 @@ describe("tools.call", () => {
   });
 });
 
+// GHSA-3474-qfcr-qf3p: a tool's arguments must not reach another route.
+@Controller("/files")
+class FileController {
+  @Get("/:folder/:file")
+  @Tool({ description: "Read a file in a folder." })
+  read(@Param("folder") folder: string, @Param("file") file: string) {
+    return { folder, file };
+  }
+
+  @Get("/:ab/x/:a")
+  @Tool({ description: "Two params where one name starts the other." })
+  pair(@Param("ab") ab: string, @Param("a") a: string) {
+    return { ab, a };
+  }
+
+  /** Not a tool: a model must never be able to call it. */
+  @Get("/")
+  secret() {
+    return { secret: true };
+  }
+}
+
+describe("tools.call path arguments", () => {
+  const withFiles = (app: MeghApplication) => app.useControllers([FileController]);
+
+  it("refuses . and .. so a call can't be normalised onto another route", async () => {
+    const app = await boot(withFiles);
+    for (const args of [
+      { folder: "..", file: ".." },
+      { folder: "docs", file: ".." },
+      { folder: ".", file: "a" },
+    ]) {
+      const r = await app.tools().call("file_read", args);
+      expect(r).toMatchObject({ ok: false, status: 0 });
+      expect(r.content).toMatch(/can't be "\.{1,2}"/);
+      expect(r.content).not.toContain("secret");
+    }
+  });
+
+  it("encodes everything else, so a value stays inside its segment", async () => {
+    const app = await boot(withFiles);
+    for (const file of ["../..", "..%2f..", "%2e%2e", "a/../b", "...", ".hidden"]) {
+      const r = await app.tools().call("file_read", { folder: "docs", file });
+      expect(r.ok).toBe(true);
+      expect(r.data).toEqual({ folder: "docs", file });
+    }
+  });
+
+  it("fills a parameter whose name starts another's correctly", async () => {
+    const app = await boot(withFiles);
+    const r = await app.tools().call("file_pair", { ab: "first", a: "second" });
+    expect(r.data).toEqual({ ab: "first", a: "second" });
+  });
+});
+
 describe("ToolSet injection", () => {
   it("injects the app's tools into a controller, narrowed with filter()", async () => {
     @Controller("/assistant")

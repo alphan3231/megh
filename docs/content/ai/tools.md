@@ -267,6 +267,9 @@ personal data.
   person.
 - Treat tool results as data. Text coming back from your API (a customer's
   note, a product description) can contain instructions meant for the model.
+- A call only ever reaches its own route. Path arguments are URL-encoded,
+  and `.` or `..` is refused with an error the model sees: otherwise
+  `/users/:id/profile` with `id: ".."` would land on `/users/profile`.
 
 ## See which routes are tools
 
