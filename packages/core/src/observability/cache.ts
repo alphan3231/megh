@@ -19,6 +19,9 @@ export type CacheManagerOptions = Partial<CacheOptions> & {
 
 const DEFAULT_SWEEP_MS = 60_000;
 
+/** The most entries an in-memory store keeps by default. */
+export const DEFAULT_CACHE_MAX_ENTRIES = 10_000;
+
 /**
  * Key/value cache with tag invalidation, backed by memory or Redis.
  *
@@ -27,7 +30,9 @@ const DEFAULT_SWEEP_MS = 60_000;
  *
  * TTLs are in seconds. A TTL of `0` or less stores the value without expiry.
  * Expired in-memory entries are dropped lazily on read and by a periodic,
- * `unref`'d sweep, so the store does not grow without bound.
+ * `unref`'d sweep. The in-memory store also holds at most `maxEntries`
+ * (default 10000): past it, the least recently used entry is dropped, so keys
+ * built from user input can't grow memory without bound.
  */
 export class CacheManager {
   private static defaults: CacheManagerOptions = { provider: "memory" };
@@ -38,8 +43,12 @@ export class CacheManager {
   private readonly provider: Provider;
   private readonly redis: LazyRedis | null;
   private readonly sweepIntervalMs: number;
+  private readonly maxEntries: number;
+  /** In least-recently-used order: the first entry is evicted first. */
   private readonly store = new Map<string, MemoryEntry>();
   private readonly tagsMap = new Map<string, Set<string>>();
+  /** The tags of each key, so removing a key doesn't scan every tag. */
+  private readonly keyTags = new Map<string, Set<string>>();
   private sweepTimer: ReturnType<typeof setInterval> | null = null;
   private ownsRedis = false;
 
@@ -82,6 +91,11 @@ export class CacheManager {
       opts.sweepIntervalMs ??
       CacheManager.defaults.sweepIntervalMs ??
       DEFAULT_SWEEP_MS;
+    this.maxEntries = validMaxEntries(
+      opts.maxEntries ??
+        CacheManager.defaults.maxEntries ??
+        DEFAULT_CACHE_MAX_ENTRIES,
+    );
 
     if (this.provider !== "redis") {
       this.redis = null;
@@ -106,6 +120,9 @@ export class CacheManager {
       this.removeKey(key);
       return null;
     }
+    // Most recently used: move it to the end of the eviction order.
+    this.store.delete(key);
+    this.store.set(key, entry);
     return entry.value as T;
   }
 
@@ -122,19 +139,26 @@ export class CacheManager {
       return;
     }
 
+    // A new value replaces the old one and its tags.
+    this.removeKey(key);
     this.store.set(key, {
       value,
       expiresAt: ttlSeconds > 0 ? Date.now() + ttlSeconds * 1000 : Infinity,
     });
 
-    for (const tag of tags) {
-      let keys = this.tagsMap.get(tag);
-      if (!keys) {
-        keys = new Set();
-        this.tagsMap.set(tag, keys);
+    if (tags.length > 0) {
+      this.keyTags.set(key, new Set(tags));
+      for (const tag of tags) {
+        let keys = this.tagsMap.get(tag);
+        if (!keys) {
+          keys = new Set();
+          this.tagsMap.set(tag, keys);
+        }
+        keys.add(key);
       }
-      keys.add(key);
     }
+
+    this.evict();
 
     if (ttlSeconds > 0) this.startSweep();
   }
@@ -166,7 +190,7 @@ export class CacheManager {
     for (const tag of list) {
       const keys = this.tagsMap.get(tag);
       if (!keys) continue;
-      for (const key of keys) this.store.delete(key);
+      for (const key of [...keys]) this.removeKey(key);
       this.tagsMap.delete(tag);
     }
   }
@@ -193,6 +217,7 @@ export class CacheManager {
     this.stopSweep();
     this.store.clear();
     this.tagsMap.clear();
+    this.keyTags.clear();
     CacheManager.instances.delete(this);
     if (this.redis && this.ownsRedis) {
       this.ownsRedis = false;
@@ -250,10 +275,31 @@ export class CacheManager {
     if (pending > 0) await expire.exec();
   }
 
+  /** The number of entries in the in-memory store, expired ones included. */
+  get size(): number {
+    return this.store.size;
+  }
+
   private removeKey(key: string) {
     this.store.delete(key);
-    for (const [tag, keys] of this.tagsMap) {
-      if (keys.delete(key) && keys.size === 0) this.tagsMap.delete(tag);
+    const tags = this.keyTags.get(key);
+    if (!tags) return;
+    this.keyTags.delete(key);
+    for (const tag of tags) {
+      const keys = this.tagsMap.get(tag);
+      if (keys?.delete(key) && keys.size === 0) this.tagsMap.delete(tag);
+    }
+  }
+
+  /**
+   * Drop the least recently used entries past `maxEntries`. Constant work per
+   * `set()`: expired entries go on read and in the periodic sweep, not here.
+   */
+  private evict() {
+    if (this.store.size <= this.maxEntries) return;
+    for (const key of this.store.keys()) {
+      if (this.store.size <= this.maxEntries) break;
+      this.removeKey(key);
     }
   }
 
@@ -280,6 +326,15 @@ export class CacheManager {
     }
     if (!this.ownsRedis) CacheManager.instances.delete(this);
   }
+}
+
+function validMaxEntries(value: number): number {
+  if (value === Infinity || (Number.isSafeInteger(value) && value >= 1)) {
+    return value;
+  }
+  throw new RangeError(
+    `Cache maxEntries must be a positive integer or Infinity, got ${value}.`,
+  );
 }
 
 function createRedis(options?: CacheOptions["redis"]): LazyRedis {
