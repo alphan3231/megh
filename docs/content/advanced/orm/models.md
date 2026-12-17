@@ -280,6 +280,56 @@ Timestamp and soft-delete columns are cast as `'datetime'` automatically.
 SQLite drivers can only bind numbers, strings and buffers, so on SQLite
 `Date` values become ISO text and booleans become `1`/`0`, in `where()` too.
 
+## Mass assignment
+
+`fill(values)` and `create(values)` assign every key they're given. When the
+values come from a request body, a client could set columns it shouldn't:
+the owner of a row, a role, an `is_admin` flag. Tell the model which columns
+input may set:
+
+```ts
+class Product extends Model {
+  static readonly table = 'products';
+  // Only these columns come from input...
+  static readonly fillable = ['name', 'price', 'description'];
+}
+
+class Post extends Model {
+  static readonly table = 'posts';
+  // ...or: every column except these.
+  static readonly guarded = ['user_id', 'is_featured'];
+}
+```
+
+Keys that aren't allowed are dropped without an error. `fillable` wins when
+both are set. Names may be properties or columns.
+
+`fill()` also always drops the primary key, the timestamps and `deletedAt`,
+so `post.fill(req.body)` can't change a row's id, backdate it or undelete it.
+`create()` doesn't, so seeders can set ids.
+
+Set protected columns from your own code with `forceFill()` and
+`forceCreate()`:
+
+```ts
+// The owner comes from the signed-in user, never from the body.
+await Post.forceCreate({ ...body, user_id: user.id });
+await post.forceFill({ is_featured: true }).save();
+```
+
+These are trusted and need no `forceCreate()`:
+- a relation's `create()` sets its foreign key;
+- the lookup values of `firstOrCreate()` / `updateOrCreate()`, though their
+  second argument is guarded;
+- factories.
+
+Query-level writes such as `Post.where(...).update(values)` are never
+filtered, so don't pass a request body to them.
+
+A [validation DTO](/core-concept/validation) that rejects unknown properties
+is the first line of defence. `fillable` / `guarded` also protect the code
+paths where a body reaches a model without one.
+
 ## Hiding columns from JSON
 
 `toJSON()`, and so every API response, includes a model's columns, loaded

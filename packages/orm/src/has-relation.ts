@@ -5,6 +5,7 @@
  * @url https://github.com/xtareq
  */
 import { runInTransaction } from "./connection";
+import { massAssignable } from "./mass-assignment";
 import { propertyName } from "./naming";
 import { ModelQuery } from "./query";
 import type { RelationDefinition } from "./relations";
@@ -78,9 +79,17 @@ export class HasRelation<R, Kind extends "many" | "one" = "many"> {
     return (await this.query().get()) as any;
   }
 
-  /** Insert a related row with the foreign key set to this model's key. */
+  /**
+   * Insert a related row with the foreign key set to this model's key. The
+   * related model's `fillable` / `guarded` apply to `values`, not to the
+   * foreign key.
+   */
   async create(values: UpdateInput<R>): Promise<Row<R>> {
-    return (this.relatedClass as any).create({ ...values, ...this.owner() });
+    const related = this.relatedClass as any;
+    return related.forceCreate({
+      ...massAssignable(related, values as Record<string, unknown>, false),
+      ...this.owner(),
+    });
   }
 
   /** Insert several related rows in one transaction. */
