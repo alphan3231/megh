@@ -150,8 +150,15 @@ them.
   revocation.
 - Deactivated users (`is_active = false`) can't sign in, and their tokens
   stop working.
-- Not included: refresh tokens, email verification, password reset and rate
-  limiting on login.
+- `POST /auth/login` allows 5 attempts per client a minute, and
+  `POST /auth/register` 5 per 15 minutes; past that the answer is a 429.
+  This limits password guessing, and the CPU each attempt spends on hashing.
+  Clients are told apart by IP address: behind a proxy or load balancer, set
+  `trustProxy` (see [Add rate limits](/production/security#add-rate-limits)), or every request
+  shares the proxy's limit. Change the limits in the `@RateLimit(...)` above
+  each route. A test suite that signs in more than 5 times a minute gets a
+  429 too: sign in once in `beforeAll` and reuse the token.
+- Not included: refresh tokens, email verification and password reset.
 
 ## Social Sign-in
 
