@@ -19,6 +19,7 @@ import { DB } from "./db";
 import { addListener, fire, type ModelEvent } from "./events";
 import { HasRelation } from "./has-relation";
 import { columnName, toColumns, toProperties } from "./naming";
+import { massAssignable } from "./mass-assignment";
 import { PivotRelation } from "./pivot";
 import {
   ModelQuery,
@@ -146,6 +147,22 @@ export abstract class Model {
    * Timestamp and soft-delete columns are cast as `"datetime"` already.
    */
   static readonly casts: Readonly<Record<string, Cast>> = {};
+
+  /**
+   * When set, the only columns `fill()` and `create()` assign; other keys
+   * are dropped. Use it when values come from a request body:
+   * `static readonly fillable = ["title", "body"]`.
+   */
+  static readonly fillable: readonly string[] | null = null;
+
+  /**
+   * Columns `fill()` and `create()` never assign from their input, e.g. an
+   * owner column: `static readonly guarded = ["user_id"]`. Ignored when
+   * `fillable` is set. `fill()` also always guards the primary key, the
+   * timestamps and `deletedAt`. Set them anyway with `forceFill()` /
+   * `forceCreate()`.
+   */
+  static readonly guarded: readonly string[] = [];
 
   /** Properties `toJSON()` leaves out, e.g. `["password"]`. `makeVisible()` shows them on one instance. */
   static readonly hidden: readonly string[] = [];
@@ -484,8 +501,26 @@ export abstract class Model {
     return new ModelQuery<Instance<C>>(this).cursorPaginate(request);
   }
 
-  /** Insert a row and return it as a model instance. Fires `saving`, `creating`, `created` and `saved`. */
+  /**
+   * Insert a row and return it as a model instance. Fires `saving`,
+   * `creating`, `created` and `saved`. Keys `fillable` / `guarded` don't
+   * allow are dropped; use {@link forceCreate} to set them.
+   */
   static async create<C extends ModelClass>(
+    this: C,
+    values: CreateInput<C>,
+  ): Promise<Row<Instance<C>>> {
+    return (this as any).forceCreate(
+      massAssignable(this, values as Record<string, unknown>, false),
+    );
+  }
+
+  /**
+   * Like {@link create}, but assigns every key, guarded or not. For values
+   * your own code sets, such as an owner taken from the signed-in user:
+   * `Post.forceCreate({ ...input, user_id: user.id })`.
+   */
+  static async forceCreate<C extends ModelClass>(
     this: C,
     values: CreateInput<C>,
   ): Promise<Row<Instance<C>>> {
@@ -602,7 +637,14 @@ export abstract class Model {
     values: Partial<Columns<Instance<C>>> = {},
   ): Promise<Row<Instance<C>>> {
     const found = await (this as any).findBy(match);
-    return found ?? (this as any).create({ ...match, ...values });
+    // `match` is the caller's own lookup; only `values` is guarded.
+    return (
+      found ??
+      (this as any).forceCreate({
+        ...match,
+        ...massAssignable(this, values as Record<string, unknown>, false),
+      })
+    );
   }
 
   /**
@@ -617,7 +659,10 @@ export abstract class Model {
     return runInTransaction(async () => {
       const found = await (this as any).findBy(match);
       if (found) return found.fill(values).save();
-      return (this as any).create({ ...match, ...values });
+      return (this as any).forceCreate({
+        ...match,
+        ...massAssignable(this, values as Record<string, unknown>, false),
+      });
     });
   }
 
@@ -628,8 +673,27 @@ export abstract class Model {
     return getState(this).exists;
   }
 
-  /** Assign column values. Call `save()` to persist them. */
+  /**
+   * Assign column values. Call `save()` to persist them.
+   *
+   * Safe for a request body: keys `fillable` / `guarded` don't allow are
+   * dropped, and so are the primary key, the timestamps and `deletedAt`.
+   * Use {@link forceFill} to set those.
+   */
   fill(values: UpdateInput<this>): this {
+    Object.assign(
+      this,
+      massAssignable(
+        this.constructor as ModelClass,
+        values as Record<string, unknown>,
+        true,
+      ),
+    );
+    return this;
+  }
+
+  /** Assign column values, guarded ones included. Call `save()` to persist them. */
+  forceFill(values: UpdateInput<this>): this {
     Object.assign(this, values);
     return this;
   }
@@ -923,3 +987,4 @@ function whereAll(cls: ModelClass, args: any[]): ModelQuery<any> {
   }
   return query;
 }
+

@@ -151,7 +151,8 @@ export class Factory<C extends ModelClass> {
   /** A model instance with the values, not saved: call `save()` to insert it. */
   async make(overrides?: Values<C>): Promise<Model<C>> {
     const instance = new this.model() as Model<C>;
-    (instance as any).fill(await this.raw(overrides));
+    // Factory values are the test's own: guarded columns are set too.
+    (instance as any).forceFill(await this.raw(overrides));
     return instance;
   }
 
@@ -164,7 +165,7 @@ export class Factory<C extends ModelClass> {
 
   /** Insert one row and return it. */
   async create(overrides?: Values<C>): Promise<Row<Model<C>>> {
-    return (this.model as any).create(await this.raw(overrides));
+    return (this.model as any).forceCreate(await this.raw(overrides));
   }
 
   /** Insert `count` rows, one by one (each with its own fake values), and return them. */
