@@ -372,3 +372,164 @@ describe("make:resource errors and CLI", () => {
     }
   });
 });
+
+// ── Access: who may call a generated resource (GHSA-cx97-gqqw-cf2m) ──────────
+
+const CREATE_NOTES = `import { type Kysely } from "kysely";
+
+export async function up(db: Kysely<any>): Promise<void> {
+  await db.schema
+    .createTable("notes")
+    .addColumn("id", "integer", (col) => col.primaryKey().autoIncrement())
+    .addColumn("title", "varchar(120)", (col) => col.notNull())
+    .addColumn("body", "text")
+    .addColumn("user_id", "integer", (col) => col.notNull().references("users.id").onDelete("cascade"))
+    .execute();
+}
+
+export async function down(db: Kysely<any>): Promise<void> {
+  await db.schema.dropTable("notes").execute();
+}
+`;
+
+const CREATE_TAGS = `import { type Kysely } from "kysely";
+
+export async function up(db: Kysely<any>): Promise<void> {
+  await db.schema
+    .createTable("tags")
+    .addColumn("id", "integer", (col) => col.primaryKey().autoIncrement())
+    .addColumn("name", "varchar(40)", (col) => col.notNull())
+    .execute();
+}
+
+export async function down(db: Kysely<any>): Promise<void> {
+  await db.schema.dropTable("tags").execute();
+}
+`;
+
+const APP_WITH_AUTH = `import { Megh } from "@meghjs/core";
+import { AppAuthentication } from "./auth/authentication";
+import { AppAuthorization } from "./auth/authorization";
+
+const app = Megh.createApplication();
+app.useAuthentication(AppAuthentication);
+app.useAuthorization(AppAuthorization);
+export default app;
+`;
+
+describe("make:resource access control", () => {
+  beforeEach(() => {
+    usersMigration();
+    writeFile("src/database/migrations/20260101000001_create_notes_table.ts", CREATE_NOTES);
+    writeFile("src/database/migrations/20260101000002_create_tags_table.ts", CREATE_TAGS);
+  });
+
+  const withAuth = () => writeFile("src/app.ts", APP_WITH_AUTH);
+  const warnings = () => (console.warn as any).mock.calls.flat().join("\n") + (console.log as any).mock.calls.flat().join("\n");
+
+  describe("without authentication in src/app.ts", () => {
+    it("generates public routes, says so in the controller, and warns", () => {
+      makeResource("note", { cwd: tmp });
+      const controller = read("src", "controllers", "note.controller.ts");
+      expect(controller).not.toMatch(/^@Authorized/m);
+      expect(controller).toContain("PUBLIC: anyone can call these routes");
+      expect(warnings()).toMatch(/note\.controller\.ts is PUBLIC/);
+    });
+
+    it("refuses --owner, which needs a signed-in user", () => {
+      expect(() => makeResource("note", { cwd: tmp, owner: "user_id" })).toThrow(/needs authentication/);
+      expect(exists("src", "controllers", "note.controller.ts")).toBe(false);
+    });
+  });
+
+  describe("with authentication in src/app.ts", () => {
+    beforeEach(withAuth);
+
+    it("requires a signed-in user on a resource without an owner", () => {
+      makeResource("tag", { cwd: tmp });
+      const controller = read("src", "controllers", "tag.controller.ts");
+      expect(controller).toMatch(/@Authorized\(\)\n@Controller\('\/tags'\)/);
+      expect(controller).toMatch(/import \{[^}]*\bAuthorized\b[^}]*\} from '@meghjs\/core'/);
+      expect(controller).not.toContain("PUBLIC");
+    });
+
+    it("scopes a resource with a foreign key to users to the signed-in user", () => {
+      makeResource("note", { cwd: tmp });
+      const controller = read("src", "controllers", "note.controller.ts");
+      const service = read("src", "services", "note.service.ts");
+      const dto = read("src", "dtos", "note.dto.ts");
+
+      // Every route needs a user, and passes the user's id to the service.
+      expect(controller).toMatch(/@Authorized\(\)\n@Controller\('\/notes'\)/);
+      for (const route of ["index", "show", "create", "update", "delete"]) {
+        expect(controller).toMatch(new RegExp(`${route}\\(@AuthUser\\(\\) user: Owner`));
+      }
+      expect(controller).toContain("this.noteService.create(user.id, body)");
+
+      // The client can't choose the owner.
+      expect(dto).not.toContain("user_id");
+      expect(dto).toContain("title");
+
+      // Every query is limited to the owner's rows; the owner comes from the user.
+      expect(service).toContain("Note.query().where('user_id', ownerId)");
+      expect(service).toContain("{ ...input, user_id: ownerId }");
+      expect(service).toMatch(/key !== 'user_id' && key !== 'id'/);
+      expect(service).toContain("throw new NotFoundException('Note not found.')");
+      expect(warnings()).toMatch(/limited to their own rows by "user_id"/);
+    });
+
+    it("writes owner-aware tests for the scoped service and controller", () => {
+      makeResource("note", { cwd: tmp });
+      const serviceSpec = read("src", "services", "note.service.spec.ts");
+      const controllerSpec = read("src", "controllers", "note.controller.spec.ts");
+      expect(serviceSpec).toContain("expect(query.where).toHaveBeenCalledWith('user_id', ownerId)");
+      expect(serviceSpec).toContain("update never changes the owner or the id");
+      expect(controllerSpec).toContain("const user = { id: 1 }");
+      expect(controllerSpec).toContain("toHaveBeenCalledWith(user.id, body)");
+      for (const spec of [serviceSpec, controllerSpec]) expect(spec).not.toMatch(/\{[A-Za-z]+\}/);
+    });
+
+    it("finds an owner column by name when the migration has no foreign key", () => {
+      writeFile(
+        "src/database/migrations/20260101000003_create_posts_table.ts",
+        CREATE_NOTES.replace(/notes/g, "posts").replace(/\.references\("users\.id"\)\.onDelete\("cascade"\)/, ""),
+      );
+      makeResource("post", { cwd: tmp });
+      expect(read("src", "dtos", "post.dto.ts")).not.toContain("user_id");
+      expect(read("src", "services", "post.service.ts")).toContain("where('user_id', ownerId)");
+    });
+
+    it("takes the owner column from --owner", () => {
+      writeFile(
+        "src/database/migrations/20260101000003_create_posts_table.ts",
+        CREATE_NOTES.replace(/notes/g, "posts").replace(/user_id/g, "author_id").replace(/\.references\("users\.id"\)/, ""),
+      );
+      makeResource("post", { cwd: tmp, owner: "author_id" });
+      expect(read("src", "dtos", "post.dto.ts")).not.toContain("author_id");
+      expect(read("src", "services", "post.service.ts")).toContain("where('author_id', ownerId)");
+    });
+
+    it("fails on an --owner column the model doesn't have, writing nothing", () => {
+      expect(() => makeResource("note", { cwd: tmp, owner: "author_id" })).toThrow(/no writable column named "author_id"/);
+      expect(exists("src", "controllers", "note.controller.ts")).toBe(false);
+    });
+
+    it("--no-owner only requires a signed-in user", () => {
+      makeResource("note", { cwd: tmp, owner: false });
+      expect(read("src", "controllers", "note.controller.ts")).toContain("@Authorized()");
+      expect(read("src", "controllers", "note.controller.ts")).not.toContain("@AuthUser");
+      expect(read("src", "dtos", "note.dto.ts")).toContain("user_id");
+    });
+
+    it("--public generates public routes without a warning", () => {
+      makeResource("note", { cwd: tmp, public: true });
+      expect(read("src", "controllers", "note.controller.ts")).not.toMatch(/^@Authorized/m);
+      expect(warnings()).not.toMatch(/is PUBLIC/);
+    });
+
+    it("runs from the command line with --public", async () => {
+      expect(await runCli(["make:resource", "note", "--public"], { cwd: tmp })).toBe(0);
+      expect(read("src", "controllers", "note.controller.ts")).not.toMatch(/^@Authorized/m);
+    });
+  });
+});

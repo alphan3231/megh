@@ -18,6 +18,8 @@ export interface ResourceField {
   generated: boolean;
   /** SQL type from the migration, when known. */
   sqlType?: string;
+  /** The table a foreign key on this column points to, from the migration. */
+  references?: string;
 }
 
 export interface ResourceSchema {
@@ -183,7 +185,11 @@ export function readModelSchema(source: string, table?: MigrationTable): Resourc
   const byName = new Map<string, MigrationColumn>((table?.columns ?? []).map((c) => [c.name, c]));
   const withSql = (f: ResourceField): ResourceField => {
     const column = byName.get(f.name);
-    return column?.type ? { ...f, sqlType: column.type } : f;
+    return {
+      ...f,
+      ...(column?.type ? { sqlType: column.type } : {}),
+      ...(column?.references ? { references: column.references.table } : {}),
+    };
   };
 
   if (/@Entity\s*\(/.test(source)) {
@@ -308,13 +314,37 @@ function renderFields(fields: ResourceField[], allOptional: boolean): string {
     .join("\n\n");
 }
 
-/** `src/dtos/<model>.dto.ts`: create, update and list-query DTOs. */
-export function renderResourceDto(model: string, plural: string, route: string, schema: ResourceSchema): string {
-  const create = renderFields(schema.inputFields, false);
-  const update = renderFields(schema.inputFields, true);
+/** Column names that hold the owning user when the migration doesn't say. */
+const OWNER_NAMES = new Set(["user_id", "userId", "owner_id", "ownerId"]);
+
+/**
+ * The column holding the user a row belongs to: a foreign key to `users`, or
+ * else a column named `user_id` / `owner_id`. `undefined` when there is none.
+ */
+export function ownerField(schema: ResourceSchema): ResourceField | undefined {
+  return (
+    schema.inputFields.find((f) => f.references === "users") ??
+    schema.inputFields.find((f) => !f.references && OWNER_NAMES.has(f.name))
+  );
+}
+
+/**
+ * `src/dtos/<model>.dto.ts`: create, update and list-query DTOs. `owner` is
+ * left out of them: the controller takes it from the signed-in user.
+ */
+export function renderResourceDto(
+  model: string,
+  plural: string,
+  route: string,
+  schema: ResourceSchema,
+  owner?: string,
+): string {
+  const fields = schema.inputFields.filter((f) => f.name !== owner);
+  const create = renderFields(fields, false);
+  const update = renderFields(fields, true);
   // The list query always uses these. Validators and Type all come from @meghjs/core.
   const used = new Set<string>(["IsInt", "IsOptional", "Max", "Min", "Type"]);
-  for (const f of schema.inputFields) {
+  for (const f of fields) {
     for (const d of validators(f).decorators) used.add(d.match(/^\w+/)![0]);
   }
   const empty = "  // No writable columns were found on the model.";

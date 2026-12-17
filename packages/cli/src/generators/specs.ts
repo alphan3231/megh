@@ -140,13 +140,15 @@ export type ModelControllerSpec = {
   /** The type of the `id` route parameter. */
   idType: string;
   fields: ResourceField[];
+  /** Another controller spec stub, e.g. for an owner-scoped controller. */
+  stub?: string;
 };
 
 /** Tests for a Megh ORM resource controller (`controllers/model-controller.stub`). */
 export function renderModelControllerSpec(s: ModelControllerSpec): string {
   const specFile = specFileFor(s.controllerFile);
   const entries = sampleEntries(s.fields);
-  return renderStub("tests/model-controller.spec.stub", {
+  return renderStub(s.stub ?? "tests/model-controller.spec.stub", {
     ClassName: s.ClassName,
     import: siblingImport(s.controllerFile),
     dtoImport: relativeImport(specFile, s.dtoFile),
@@ -162,6 +164,34 @@ export function renderModelControllerSpec(s: ModelControllerSpec): string {
     id: sampleId(s.idType),
     input: objectLiteral(entries, "    "),
     changes: objectLiteral(entries.slice(0, 1), "    "),
+  });
+}
+
+export type ModelOwnedServiceSpec = ModelServiceSpec & {
+  /** The column holding the owning user. */
+  owner: string;
+  /** Sample owner ids, typed like the column: the owner's and someone else's. */
+  ownerId: string;
+  otherOwnerId: string;
+};
+
+/** Tests for an owner-scoped Megh ORM resource service (`services/model-owned-service.stub`). */
+export function renderModelOwnedServiceSpec(s: ModelOwnedServiceSpec): string {
+  const specFile = specFileFor(s.serviceFile);
+  const numeric = s.primaryKeyType === "number";
+  return renderStub("tests/model-owned-service.spec.stub", {
+    ClassName: s.ClassName,
+    import: siblingImport(s.serviceFile),
+    Model: s.Model,
+    modelImport: relativeImport(specFile, s.modelFile),
+    primaryKey: s.primaryKey,
+    id: sampleId(s.primaryKeyType),
+    otherId: numeric ? "99" : "'99'",
+    owner: s.owner,
+    ownerKey: IDENTIFIER.test(s.owner) ? s.owner : `'${s.owner}'`,
+    ownerId: s.ownerId,
+    otherOwnerId: s.otherOwnerId,
+    input: objectLiteral(sampleEntries(s.fields.filter((f) => f.name !== s.owner)), "      "),
   });
 }
 

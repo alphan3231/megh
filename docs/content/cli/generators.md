@@ -161,7 +161,43 @@ npx megh make:resource Ticket --fields "title,body,status:in(open|closed),user_i
 | `--factory` | With `--template`/`--fields`: also generate a model factory |
 | `--no-deps` | With `--template`/`--fields`: skip creating tables referenced by foreign keys |
 | `--notest` (`-nt`, `--no-test`) | Skip generating service and controller `.spec.ts` files |
+| `--public` | Public routes even when the app has authentication (no `@Authorized()`) |
+| `--owner <column>` | The column holding the owning user (default: a foreign key to `users`, or `user_id` / `owner_id`) |
+| `--no-owner` | Only require a signed-in user; don't limit each user to their own rows |
 | `-f, --force`, `-y, --yes` | Overwrite existing files / apply without prompting |
+
+### Who can call it
+
+What the generated controller allows depends on `src/app.ts` when you run
+the command:
+
+| `src/app.ts` | Generated controller |
+| --- | --- |
+| No `useAuthentication()` / `useAuthorization()` | **Public**: anyone can call every route. The controller says so in a comment and the command prints a warning |
+| Authentication, model without an owner column | `@Authorized()`: every route needs a signed-in user (401 otherwise) |
+| Authentication, model with an owner column | `@Authorized()`, and each user only sees and changes their own rows |
+
+An owner column is a foreign key to `users` (e.g. `user_id:cascade` in
+`--fields`), or a column named `user_id` or `owner_id`. Pass `--owner` for
+another name, such as `author_id`. For an owned resource:
+
+- The owner column is left out of the DTOs, so a client can't choose or
+  change it; sending it is a 400.
+- `create()` stores the signed-in user's id; `update()` never changes the
+  owner or the primary key.
+- Every query is limited to the user's rows (`where user_id = <user's id>`):
+  someone else's row is a 404, so its existence isn't revealed.
+
+```sh
+npx megh sc:auth --strategy jwt
+npx megh make:resource Ticket --fields "title,body,status:in(open|closed),user_id:cascade"
+```
+
+Generate resources **after** `megh sc:auth`. A resource generated before it
+stays public: run `make:resource <name> --force` again once authentication
+is set up, or add `@Authorized()` by hand. For roles and permissions, use
+`@Authorized({ roles: [...] })` on the controller or a route (see
+[Authorization](/core-concept/authorization)).
 
 Nested names go inside each type folder: `megh m:r admin/user` writes
 `src/{models,dtos,services,controllers}/admin/user.*.ts` and serves
@@ -192,7 +228,9 @@ Pass `-r` for a full REST skeleton, and `-m <model>` to bind it to a model:
 npx megh m:c user -m user -r
 ```
 
-With `-m`, the controller is generated like [`make:resource`](#resource): the model's
+With `-m`, the controller is generated like [`make:resource`](#resource), and protected
+the same way (see [Who can call it](#who-can-call-it); `--public`, `--owner` and
+`--no-owner` work here too): the model's
 DTOs, service and model (from its migration) are created if missing, and the
 controller delegates to the service, which queries the [MeghORM](/advanced/orm)
 model (`--orm` says so explicitly). To use a [TypeORM](/advanced/database)

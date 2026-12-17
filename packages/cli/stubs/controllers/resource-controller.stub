@@ -1,7 +1,7 @@
-import { Controller, Get, Post, Put, Delete, Param, Query, Body, HttpExceptions } from '@meghjs/core';
+import { Controller, {authImport}Get, Post, Put, Delete, Param, Query, Body, HttpExceptions } from '@meghjs/core';
 import { {ServiceClass} } from '{serviceImport}';
 
-@Controller('/{route}')
+{access}@Controller('/{route}')
 export class {ClassName} {
   constructor(private readonly {serviceVar}: {ServiceClass}) {}
 

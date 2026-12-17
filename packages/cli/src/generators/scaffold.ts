@@ -5,7 +5,7 @@ import { databasePaths } from "../commands/migrate";
 import { log } from "../utils/log";
 import { pascalCase, resolveName, snakeCase } from "../utils/names";
 import { requireProjectRoot, writeFileSafe } from "../utils/project";
-import { generatedFiles, makeFactory, makeModel, makeResource, migrationTimestamp } from "./make";
+import { generatedFiles, makeFactory, makeModel, makeResource, migrationTimestamp, type AccessOptions } from "./make";
 import { readMigrationSchema } from "./migration-schema";
 import { pluralize } from "./orm-model";
 import { mergeFields, type FieldDef } from "../templates/fields";
@@ -32,7 +32,7 @@ import { projectDialect } from "../utils/dialect";
 
 export type ScaffoldMode = "migration" | "model" | "resource";
 
-export type ScaffoldOptions = {
+export type ScaffoldOptions = AccessOptions & {
   cwd?: string;
   /** Overwrite the requested models' files (dependencies are never overwritten). */
   force?: boolean;
@@ -235,7 +235,14 @@ export async function scaffold(projectRoot: string, requested: Target[], opts: S
     if (t.template.pivot) continue;
     const files = generatedFiles(projectRoot, t.model);
     if (t.requested && mode === "resource") {
-      makeResource(t.model, { cwd, table: t.table, force: opts.force, notest: opts.notest });
+      makeResource(t.model, {
+        cwd,
+        table: t.table,
+        force: opts.force,
+        notest: opts.notest,
+        public: opts.public,
+        owner: opts.owner,
+      });
       result.models.push(files.model);
     } else if (!fs.existsSync(files.model) || (t.requested && opts.force)) {
       makeModel(t.model, { cwd, table: t.table, force: opts.force && t.requested, orm: true });
