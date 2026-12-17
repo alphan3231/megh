@@ -125,6 +125,22 @@ describe("scaffold:auth", () => {
     expect(read("src/auth/authentication.ts")).toContain('User.where("id", id).first()');
   });
 
+  // GHSA-q9vr-4cqj-jxff: sign-in and sign-up must not allow unlimited attempts.
+  it("rate-limits login and register", async () => {
+    expect(await run("scaffold:auth", "--strategy", "jwt", "-y")).toBe(0);
+    const controller = read("src/controllers/auth.controller.ts");
+    expect(controller).toMatch(/import \{[^}]*\bRateLimit\b[^}]*\} from "@meghjs\/core";/);
+    expect(controller).toMatch(/@Post\("\/login"\)\n\s*@RateLimit\(\{ max: 5, window: "1m" \}\)\n\s*login\(/);
+    expect(controller).toMatch(/@Post\("\/register"\)\n\s*@RateLimit\(\{ max: 5, window: "15m" \}\)\n\s*register\(/);
+    // Routes for a signed-in user aren't limited by this.
+    expect(controller).not.toMatch(/@RateLimit[^\n]*\n\s*@Get\("\/me"\)/);
+  });
+
+  it("rate-limits login with the api-key strategy too", async () => {
+    expect(await run("scaffold:auth", "--strategy", "api-key", "-y")).toBe(0);
+    expect(read("src/controllers/auth.controller.ts")).toContain('@RateLimit({ max: 5, window: "1m" })');
+  });
+
   it("API keys with a single role: users.role_id, login returns an API key", async () => {
     expect(await run("scaffold:auth", "--strategy", "api-key", "--roles", "single", "--no-permissions", "-y")).toBe(0);
     expect(migrations()).toEqual(["create_roles_table.ts", "create_users_table.ts", "create_api_keys_table.ts"]);
