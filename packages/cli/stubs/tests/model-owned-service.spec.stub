@@ -1,0 +1,109 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MeghTest, NotFoundException } from '@meghjs/core';
+import { {Model} } from '{modelImport}';
+import { {ClassName} } from '{import}';
+
+/**
+ * {ClassName} without a database: each test replaces the {Model} calls the
+ * service makes with a spy, and checks that every query is limited to the
+ * owner's rows. Test the queries themselves end to end, against a real
+ * database.
+ */
+describe('{ClassName}', () => {
+  let service: {ClassName};
+  const ownerId = {ownerId};
+
+  /** A {Model} as a query returns it. */
+  const row = (values: object = {}) => Object.assign(new {Model}(), { {primaryKey}: {id}, {ownerKey}: ownerId }, values);
+
+  /** A stand-in query: every builder method returns it, and it answers with `result`. */
+  const stubQuery = (result: unknown) => {
+    const query = {
+      where: vi.fn().mockReturnThis(),
+      orderBy: vi.fn().mockReturnThis(),
+      get: vi.fn().mockResolvedValue(result),
+      paginate: vi.fn().mockResolvedValue(result),
+      first: vi.fn().mockResolvedValue(result),
+    };
+    vi.spyOn({Model}, 'query').mockReturnValue(query as never);
+    return query;
+  };
+
+  beforeEach(() => {
+    service = MeghTest.getProvider({ClassName});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('should be defined', () => {
+    expect(service).toBeDefined();
+  });
+
+  it('findAll only returns the owner\'s rows', async () => {
+    const rows = [row()];
+    const query = stubQuery(rows);
+
+    await expect(service.findAll(ownerId)).resolves.toBe(rows);
+    expect(query.where).toHaveBeenCalledWith('{owner}', ownerId);
+  });
+
+  it('paginate only pages through the owner\'s rows', async () => {
+    const page = { data: [row()], meta: { total: 1, page: 2, perPage: 5, lastPage: 1 } };
+    const query = stubQuery(page);
+
+    await expect(service.paginate(ownerId, { page: 2, perPage: 5 })).resolves.toBe(page);
+    expect(query.where).toHaveBeenCalledWith('{owner}', ownerId);
+    expect(query.paginate).toHaveBeenCalledWith({ page: 2, perPage: 5 });
+  });
+
+  it('findOrFail looks the row up within the owner\'s rows', async () => {
+    const found = row();
+    const query = stubQuery(found);
+
+    await expect(service.findOrFail(ownerId, {id})).resolves.toBe(found);
+    expect(query.where).toHaveBeenCalledWith('{owner}', ownerId);
+    expect(query.where).toHaveBeenCalledWith('{primaryKey}', {id});
+  });
+
+  it('findOrFail throws NotFoundException for a missing or someone else\'s row', async () => {
+    stubQuery(undefined);
+
+    await expect(service.findOrFail(ownerId, {id})).rejects.toThrow(NotFoundException);
+  });
+
+  it('create stores the owner, whatever the input says', async () => {
+    const created = row();
+    const create = vi.spyOn({Model}, 'create').mockResolvedValue(created as never);
+
+    await expect(service.create(ownerId, {input} as never)).resolves.toBe(created);
+    expect(create.mock.calls[0][0]).toMatchObject({ {ownerKey}: ownerId });
+  });
+
+  it('update never changes the owner or the {primaryKey}', async () => {
+    const existing = row();
+    stubQuery(existing);
+    const fill = vi.spyOn(existing, 'fill').mockReturnValue(existing as never);
+    vi.spyOn(existing, 'save').mockResolvedValue(existing as never);
+
+    await service.update(ownerId, {id}, { {ownerKey}: {otherOwnerId}, {primaryKey}: {otherId} } as never);
+    expect(fill).toHaveBeenCalledWith({});
+  });
+
+  it('update and delete are a 404 for someone else\'s row', async () => {
+    stubQuery(undefined);
+
+    await expect(service.update(ownerId, {id}, {} as never)).rejects.toThrow(NotFoundException);
+    await expect(service.delete(ownerId, {id})).rejects.toThrow(NotFoundException);
+  });
+
+  it('delete removes the owner\'s row', async () => {
+    const existing = row();
+    stubQuery(existing);
+    const remove = vi.spyOn(existing, 'delete').mockResolvedValue(undefined as never);
+
+    await service.delete(ownerId, {id});
+    expect(remove).toHaveBeenCalled();
+  });
+});

@@ -11,7 +11,7 @@ import { resolveCoreNameClashes } from "../utils/clashes";
 import { databasePaths } from "../commands/migrate";
 import { readMigrationSchema } from "./migration-schema";
 import { pluralRoute, pluralize, renderBlankOrmModel, renderOrmModel } from "./orm-model";
-import { readModelSchema, renderResourceDto, type ResourceSchema } from "./resource";
+import { ownerField, readModelSchema, renderResourceDto, type ResourceField, type ResourceSchema } from "./resource";
 import { syncModelSource, type ModelChanges } from "./sync-model";
 import { renderFactory, type ForeignKey } from "./factory";
 import { inFeature, registerInFeature, requireFeature } from "./feature";
@@ -20,6 +20,7 @@ import {
   renderGenericSpec,
   renderListenerSpec,
   renderModelControllerSpec,
+  renderModelOwnedServiceSpec,
   renderModelServiceSpec,
   renderResourceControllerSpec,
   renderSpec,
@@ -48,7 +49,7 @@ export type MakeModelOptions = Omit<MakeBaseOptions, "notest"> & {
   /** Table name. Defaults to the plural snake_case model name, e.g. `blog_posts`. */
   table?: string;
 };
-export type MakeServiceOptions = MakeBaseOptions & {
+export type MakeServiceOptions = MakeBaseOptions & AccessOptions & {
   resource?: boolean;
   model?: string;
   /** With `model`: back the service with Megh ORM (the default). */
@@ -359,14 +360,120 @@ function isOrmModel(source: string): boolean {
   return /@Entity\s*\(|@Table\s*\(|\bextends\s+\w*Model\b|static\s+(?:readonly\s+)?table\s*=/.test(source);
 }
 
+/**
+ * Who may call a generated resource controller:
+ * - `authorized`: the controller gets `@Authorized()` (401 without a user);
+ * - `owner`: also, every row belongs to a user through this column, which is
+ *   taken from the signed-in user and never from a request body.
+ * Neither: the routes are public, because the app has no authentication.
+ */
+type Access = { authorized: boolean; owner?: ResourceField };
+
+export type AccessOptions = {
+  /** Generate public routes even when the app has authentication. */
+  public?: boolean;
+  /** The column holding the owning user; `false` for none. Detected when omitted. */
+  owner?: string | false;
+};
+
+/** Decide how a resource for `model` is protected (see {@link Access}). */
+function resourceAccess(projectRoot: string, model: ResourceModel, opts: AccessOptions): Access {
+  const app = appSource(projectRoot);
+  const authenticates = /\.useAuthentication\s*\(/.test(app);
+  const authorizes = /\.useAuthorization\s*\(/.test(app);
+  if (opts.public || (!authenticates && !authorizes)) {
+    if (typeof opts.owner === "string") {
+      throw new CliError(
+        opts.public
+          ? "--owner needs a signed-in user, so it can't be combined with --public."
+          : "--owner needs authentication: run megh sc:auth first, then generate the resource.",
+      );
+    }
+    return { authorized: false };
+  }
+  // A TypeORM controller is untyped: protect it, but leave ownership to the developer.
+  if (model.typeorm || !authenticates || opts.owner === false) return { authorized: true };
+  const schema = schemaOf(model);
+  if (typeof opts.owner === "string") {
+    const owner = schema.inputFields.find((f) => f.name === opts.owner);
+    if (!owner) {
+      throw new CliError(
+        `--owner ${opts.owner}: ${model.name.base} has no writable column named "${opts.owner}". ` +
+          `Columns: ${schema.inputFields.map((f) => f.name).join(", ") || "(none)"}.`,
+      );
+    }
+    return { authorized: true, owner };
+  }
+  return { authorized: true, owner: ownerField(schema) };
+}
+
+/** Tell the developer how the generated controller is protected. */
+function reportAccess(projectRoot: string, controllerFile: string, access: Access, publicByChoice: boolean) {
+  const file = relPath(projectRoot, controllerFile);
+  if (access.owner) {
+    log.info(`  ${file}: signed-in users only, each limited to their own rows by "${access.owner.name}".`);
+  } else if (access.authorized) {
+    log.info(`  ${file}: signed-in users only (@Authorized()).`);
+  } else if (!publicByChoice) {
+    log.warn(
+      `${file} is PUBLIC: src/app.ts registers no authentication, so anyone can call its routes. ` +
+        "Run megh sc:auth and generate it again with --force, or add @Authorized() to the controller.",
+    );
+  }
+}
+
+/** `@Authorized()` and its import for a controller, or a note saying the routes are public. */
+function accessVars(access: Access): { authImport: string; access: string } {
+  if (access.authorized) {
+    return {
+      authImport: "Authorized, ",
+      access: "/** Every route needs a signed-in user (401 otherwise). */\n@Authorized()\n",
+    };
+  }
+  return {
+    authImport: "",
+    access:
+      "/**\n" +
+      " * PUBLIC: anyone can call these routes, signed in or not. The app had no\n" +
+      " * authentication when this was generated. After `megh sc:auth`, generate it\n" +
+      " * again with --force, or add `@Authorized()` above `@Controller`.\n" +
+      " */\n",
+  };
+}
+
+/** Sample values of the owner's id in generated tests. */
+const ownerSamples = (owner: ResourceField) =>
+  owner.ts === "number"
+    ? { ownerId: "1", otherOwnerId: "2" }
+    : { ownerId: "'1'", otherOwnerId: "'2'" };
+
 /** The model's schema, read from its source when it was not read already (a TypeORM placeholder). */
 function schemaOf(model: ResourceModel): ResourceSchema {
   return model.schema ?? readModelSchema(model.create ?? fs.readFileSync(model.file, "utf8"));
 }
 
 /** Tests for the resource service `serviceFile` of `model`. */
-function renderResourceServiceSpec(model: ResourceModel, serviceFile: string, serviceClass: string): string {
+function renderResourceServiceSpec(
+  model: ResourceModel,
+  serviceFile: string,
+  serviceClass: string,
+  access: Access = { authorized: false },
+): string {
   const schema = schemaOf(model);
+  if (access.owner && !model.typeorm) {
+    return renderModelOwnedServiceSpec({
+      ClassName: serviceClass,
+      serviceFile,
+      Model: model.name.base,
+      modelVar: model.name.varName,
+      modelFile: model.file,
+      fields: schema.inputFields,
+      primaryKey: schema.primaryKey,
+      primaryKeyType: schema.primaryKeyType,
+      owner: access.owner.name,
+      ...ownerSamples(access.owner),
+    });
+  }
   const common = {
     ClassName: serviceClass,
     serviceFile,
@@ -386,9 +493,29 @@ function renderResourceControllerSpecFor(
   className: string,
   route: string,
   dtoFile: string,
+  access: Access = { authorized: false },
 ): string {
   const m = model.name;
   const schema = schemaOf(model);
+  if (access.owner && !model.typeorm) {
+    const owner = access.owner;
+    const spec = renderModelControllerSpec({
+      ClassName: className,
+      controllerFile,
+      dtoFile,
+      Model: m.base,
+      Plural: pascalCase(pluralize(snakeCase(m.base))),
+      modelVar: m.varName,
+      ServiceClass: `${m.base}Service`,
+      serviceVar: `${m.varName}Service`,
+      route,
+      primaryKey: schema.primaryKey,
+      idType: schema.primaryKeyType === "number" ? "number" : "string",
+      fields: schema.inputFields.filter((f) => f.name !== owner.name),
+      stub: "tests/model-owned-controller.spec.stub",
+    });
+    return spec.split("{ownerId}").join(ownerSamples(owner).ownerId);
+  }
   const common = {
     ClassName: className,
     controllerFile,
@@ -409,7 +536,12 @@ function renderResourceControllerSpecFor(
   });
 }
 
-function renderResourceService(model: ResourceModel, serviceFile: string, serviceClass: string): string {
+function renderResourceService(
+  model: ResourceModel,
+  serviceFile: string,
+  serviceClass: string,
+  access: Access = { authorized: false },
+): string {
   const vars = {
     ClassName: serviceClass,
     Model: model.name.base,
@@ -417,6 +549,16 @@ function renderResourceService(model: ResourceModel, serviceFile: string, servic
     modelImport: importPath(serviceFile, model.file),
   };
   if (model.typeorm) return renderStub("services/orm-rest-service.stub", vars);
+  if (access.owner) {
+    return renderStub("services/model-owned-service.stub", {
+      ...vars,
+      primaryKey: model.schema!.primaryKey,
+      primaryKeyType: model.schema!.primaryKeyType,
+      owner: access.owner.name,
+      ownerKey: access.owner.name,
+      ownerType: access.owner.ts === "number" ? "number" : "string",
+    });
+  }
   return renderStub("services/model-service.stub", {
     ...vars,
     primaryKey: model.schema!.primaryKey,
@@ -431,9 +573,11 @@ function renderResourceController(
   route: string,
   serviceFile: string,
   dtoFile: string,
+  access: Access = { authorized: false },
 ): string {
   const m = model.name;
   const vars = {
+    ...accessVars(access),
     ClassName: className,
     route,
     Model: m.base,
@@ -444,8 +588,11 @@ function renderResourceController(
   };
   if (model.typeorm) return renderStub("controllers/resource-controller.stub", vars);
   const numeric = model.schema!.primaryKeyType === "number";
-  return renderStub("controllers/model-controller.stub", {
+  const stub = access.owner ? "controllers/model-owned-controller.stub" : "controllers/model-controller.stub";
+  return renderStub(stub, {
     ...vars,
+    ownerType: access.owner?.ts === "number" ? "number" : "string",
+    owner: access.owner?.name ?? "",
     modelImport: importPath(controllerFile, model.file),
     Plural: pascalCase(pluralize(snakeCase(m.base))),
     dtoImport: importPath(controllerFile, dtoFile),
@@ -454,9 +601,10 @@ function renderResourceController(
   });
 }
 
-function renderDtoFor(model: ResourceModel): string {
+function renderDtoFor(model: ResourceModel, access: Access = { authorized: false }): string {
   const plural = pascalCase(pluralize(snakeCase(model.name.base)));
-  return renderResourceDto(model.name.base, plural, resourceRoute(model.name.dirs, model.name.base), model.schema!);
+  const route = resourceRoute(model.name.dirs, model.name.base);
+  return renderResourceDto(model.name.base, plural, route, model.schema!, access.owner?.name);
 }
 
 function warnMissing(projectRoot: string, model: ResourceModel) {
@@ -485,9 +633,13 @@ export function makeService(name: string, opts: MakeServiceOptions = {}): string
   }
   if (opts.model) {
     const model = resolveResourceModel(projectRoot, opts.model, { typeorm: opts.typeorm });
-    write(file, renderResourceService(model, file, n.className), opts.force, "Service", projectRoot);
+    const access = resourceAccess(projectRoot, model, opts);
+    write(file, renderResourceService(model, file, n.className, access), opts.force, "Service", projectRoot);
     writeModelIfNew(projectRoot, model);
-    writeTest(file, () => renderResourceServiceSpec(model, file, n.className), opts, projectRoot);
+    writeTest(file, () => renderResourceServiceSpec(model, file, n.className, access), opts, projectRoot);
+    if (access.owner) {
+      log.info(`  Every method takes the owner's id and only sees rows whose "${access.owner.name}" matches it.`);
+    }
     warnMissing(projectRoot, model);
     return file;
   }
@@ -515,15 +667,25 @@ export function makeController(name: string, opts: MakeControllerOptions = {}): 
     const serviceFile = existingFile(projectRoot, "service", m, "service");
     const dtoFile = existingFile(projectRoot, "dto", m, "dto");
     const serviceClass = `${m.base}Service`;
-    content = renderResourceController(model, file, n.className, route, serviceFile, dtoFile);
-    spec = () => renderResourceControllerSpecFor(model, file, n.className, route, dtoFile);
+    let access = resourceAccess(projectRoot, model, opts);
+    // An existing service that isn't owner-scoped can't serve an owner-scoped controller.
+    if (access.owner && fs.existsSync(serviceFile) && !/ownedBy\(/.test(fs.readFileSync(serviceFile, "utf8"))) {
+      log.warn(
+        `${relPath(projectRoot, serviceFile)} is not scoped to an owner, so the controller only requires a signed-in user. ` +
+          `To limit each user to their own rows, regenerate both: megh make:resource ${m.base} --force`,
+      );
+      access = { authorized: true };
+    }
+    content = renderResourceController(model, file, n.className, route, serviceFile, dtoFile, access);
+    spec = () => renderResourceControllerSpecFor(model, file, n.className, route, dtoFile, access);
     // Dependencies first, so a failure leaves no controller pointing at missing files.
-    if (!model.typeorm) ensureDependency(dtoFile, () => renderDtoFor(model), "DTO", projectRoot);
-    if (ensureDependency(serviceFile, () => renderResourceService(model, serviceFile, serviceClass), "Service", projectRoot)) {
-      writeTest(serviceFile, () => renderResourceServiceSpec(model, serviceFile, serviceClass), opts, projectRoot);
+    if (!model.typeorm) ensureDependency(dtoFile, () => renderDtoFor(model, access), "DTO", projectRoot);
+    if (ensureDependency(serviceFile, () => renderResourceService(model, serviceFile, serviceClass, access), "Service", projectRoot)) {
+      writeTest(serviceFile, () => renderResourceServiceSpec(model, serviceFile, serviceClass, access), opts, projectRoot);
     }
     writeModelIfNew(projectRoot, model);
     warnMissing(projectRoot, model);
+    reportAccess(projectRoot, file, access, opts.public === true);
   } else {
     const kind = opts.resource ? "rest-controller" : "basic-controller";
     content = renderStub(`controllers/${kind}.stub`, { ClassName: n.className, route });
@@ -542,7 +704,7 @@ export function makeController(name: string, opts: MakeControllerOptions = {}): 
   return file;
 }
 
-export type MakeResourceOptions = Pick<MakeBaseOptions, "cwd" | "force" | "notest"> & {
+export type MakeResourceOptions = Pick<MakeBaseOptions, "cwd" | "force" | "notest"> & AccessOptions & {
   /** Table to read the columns from when the model does not exist yet. */
   table?: string;
 };
@@ -574,35 +736,39 @@ export function makeResource(name: string, opts: MakeResourceOptions = {}): stri
 
   const controllerClass = `${m.base}Controller`;
   const route = resourceRoute(m.dirs, m.base);
+  const access = resourceAccess(projectRoot, model, opts);
   const written: string[] = [];
   writeModelIfNew(projectRoot, model);
   if (model.create !== undefined) written.push(model.file);
   if (model.typeorm) {
     log.info("  The model is a TypeORM entity: generating a repository service and an untyped controller (no DTOs).");
   } else {
-    written.push(write(files.dto, renderDtoFor(model), opts.force, "DTO", projectRoot));
+    written.push(write(files.dto, renderDtoFor(model, access), opts.force, "DTO", projectRoot));
   }
-  written.push(write(files.service, renderResourceService(model, files.service, `${m.base}Service`), opts.force, "Service", projectRoot));
+  written.push(
+    write(files.service, renderResourceService(model, files.service, `${m.base}Service`, access), opts.force, "Service", projectRoot),
+  );
   written.push(
     write(
       files.controller,
-      renderResourceController(model, files.controller, controllerClass, route, files.service, files.dto),
+      renderResourceController(model, files.controller, controllerClass, route, files.service, files.dto, access),
       opts.force,
       "Controller",
       projectRoot,
     ),
   );
   const specs = [
-    writeTest(files.service, () => renderResourceServiceSpec(model, files.service, `${m.base}Service`), opts, projectRoot),
+    writeTest(files.service, () => renderResourceServiceSpec(model, files.service, `${m.base}Service`, access), opts, projectRoot),
     writeTest(
       files.controller,
-      () => renderResourceControllerSpecFor(model, files.controller, controllerClass, route, files.dto),
+      () => renderResourceControllerSpecFor(model, files.controller, controllerClass, route, files.dto, access),
       opts,
       projectRoot,
     ),
   ];
   written.push(...specs.filter((f): f is string => f !== undefined));
   warnMissing(projectRoot, model);
+  reportAccess(projectRoot, files.controller, access, opts.public === true);
   log.info(`  Routes: GET|POST /${route}, GET|PUT|DELETE /${route}/:id`);
   log.info(`  Register it in your app: app.useControllers([..., ${controllerClass}])`);
   return written;
@@ -1111,7 +1277,8 @@ function specForExisting(file: string, kind: TestKind | undefined): string {
     const ctor = source.match(/constructor\(\s*private\s+readonly\s+(\w+)\s*:\s*(\w+)/);
     const paginated = source.match(/Paginated\((\w+)\)/)?.[1];
     const plural = source.match(/List(\w+)Query/)?.[1];
-    if (ctor && paginated && plural) {
+    // An owner-scoped controller (`@AuthUser()` on each route) gets the generic spec.
+    if (ctor && paginated && plural && !/@AuthUser\(\)/.test(source)) {
       const model = schemaFrom(paginated);
       const dtoFile = importedFile(file, source, `Create${paginated}Dto`);
       if (model && dtoFile) {

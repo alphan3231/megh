@@ -1,0 +1,111 @@
+import { AppService, NotFoundException, type CreateInput, type PageRequest, type UpdateInput } from '@meghjs/core';
+import { {Model} } from '{modelImport}';
+
+/**
+ * Reads and writes {Model} rows for the {Model} resource, one owner at a time.
+ *
+ * Every method takes the signed-in user's id and only sees that user's rows
+ * (`{owner}` = the user's id). `{owner}` is never taken from a request body:
+ * `create()` sets it, and `update()` refuses to change it. A row that belongs
+ * to someone else is reported as missing (404), so its existence is not
+ * revealed.
+ *
+ * Megh's container creates one instance and injects it wherever it is asked
+ * for, so a controller only declares it as a constructor parameter.
+ *
+ * @example
+ * constructor(private readonly {modelVar}Service: {ClassName}) {}
+ *
+ * const {modelVar} = await this.{modelVar}Service.findOrFail(user.id, id);
+ */
+@AppService
+export class {ClassName} {
+  /** The {modelVar} rows of one owner. */
+  private ownedBy(ownerId: {ownerType}) {
+    return {Model}.query().where('{owner}', ownerId);
+  }
+
+  /**
+   * Every {modelVar} row of this owner, ordered by `{primaryKey}`.
+   *
+   * Loads them all, so use {@link {ClassName}.paginate} when there can be many.
+   *
+   * @param ownerId - The signed-in user's id.
+   */
+  findAll(ownerId: {ownerType}) {
+    return this.ownedBy(ownerId).orderBy('{primaryKey}').get();
+  }
+
+  /**
+   * One page of this owner's {modelVar} rows, ordered by `{primaryKey}`.
+   *
+   * @param ownerId - The signed-in user's id.
+   * @param request - `page` (from 1, default 1) and `perPage` (default 10).
+   * @returns `{ data, meta }`: the rows on this page, and `meta` with
+   *   `total`, `page`, `perPage` and `lastPage`.
+   */
+  paginate(ownerId: {ownerType}, request: PageRequest = {}) {
+    return this.ownedBy(ownerId).orderBy('{primaryKey}').paginate(request);
+  }
+
+  /**
+   * This owner's {modelVar} with this `{primaryKey}`, if there is one.
+   *
+   * @returns The {Model}, or `undefined` when there is none or it belongs to
+   *   someone else.
+   */
+  find(ownerId: {ownerType}, id: {primaryKeyType}) {
+    return this.ownedBy(ownerId).where('{primaryKey}', id).first();
+  }
+
+  /**
+   * This owner's {modelVar} with this `{primaryKey}`, for when it must exist.
+   *
+   * @throws NotFoundException when there is none or it belongs to someone
+   *   else; Megh answers it with a 404.
+   */
+  async findOrFail(ownerId: {ownerType}, id: {primaryKeyType}) {
+    const {modelVar} = await this.find(ownerId, id);
+    if (!{modelVar}) throw new NotFoundException('{Model} not found.');
+    return {modelVar};
+  }
+
+  /**
+   * Insert a new {modelVar} row owned by `ownerId`.
+   *
+   * @param ownerId - The signed-in user's id, stored in `{owner}`.
+   * @param input - The other column values.
+   */
+  create(ownerId: {ownerType}, input: Omit<CreateInput<typeof {Model}>, '{owner}'>) {
+    return {Model}.create({ ...input, {ownerKey}: ownerId } as CreateInput<typeof {Model}>);
+  }
+
+  /**
+   * Change some columns of one of this owner's {modelVar} rows.
+   *
+   * Fields that are `undefined` are skipped, and `{owner}` and
+   * `{primaryKey}` are never changed here.
+   *
+   * @throws NotFoundException when there is none or it belongs to someone else.
+   */
+  async update(ownerId: {ownerType}, id: {primaryKeyType}, changes: UpdateInput<{Model}>) {
+    const {modelVar} = await this.findOrFail(ownerId, id);
+    const sent = Object.fromEntries(
+      Object.entries(changes).filter(
+        ([key, value]) => value !== undefined && key !== '{owner}' && key !== '{primaryKey}',
+      ),
+    );
+    return {modelVar}.fill(sent).save();
+  }
+
+  /**
+   * Delete one of this owner's {modelVar} rows. With `softDeletes` on the
+   * model, this sets `deleted_at` instead of removing the row.
+   *
+   * @throws NotFoundException when there is none or it belongs to someone else.
+   */
+  async delete(ownerId: {ownerType}, id: {primaryKeyType}) {
+    const {modelVar} = await this.findOrFail(ownerId, id);
+    await {modelVar}.delete();
+  }
+}

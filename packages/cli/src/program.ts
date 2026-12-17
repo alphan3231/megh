@@ -573,12 +573,16 @@ export function createProgram(run: RunOptions = {}): { program: Command; exitCod
     .option("--fields <list>", 'Columns to add or replace, e.g. "title,price:money,status:in(draft|live)"')
     .option("--factory", "With --template/--fields: also write a factory")
     .option("--no-deps", "With --template/--fields: don't create the tables foreign keys point to")
+    .option("--public", "Generate public routes even when the app has authentication (no @Authorized)")
+    .option("--owner <column>", "Column holding the owning user (default: a foreign key to users, or user_id)")
+    .option("--no-owner", "Don't limit each user to their own rows")
     .action(async (name: string, o) => {
+      const access = { public: o.public, owner: o.owner };
       if (o.template !== undefined || o.fields !== undefined) {
-        await review(o, () => makeFromTemplate(name, { cwd: cwd(), mode: "resource", ...templateOptions(o) }), false);
+        await review(o, () => makeFromTemplate(name, { cwd: cwd(), mode: "resource", ...templateOptions(o), ...access }), false);
         return;
       }
-      await review(o, () => makeResource(name, { cwd: cwd(), force: o.force, table: o.table, notest: o.notest }));
+      await review(o, () => makeResource(name, { cwd: cwd(), force: o.force, table: o.table, notest: o.notest, ...access }));
     });
 
   make("make:feature", ["m:feat"], "Create a feature in src/features/<name>/ and add it to src/app.ts")
@@ -603,6 +607,9 @@ export function createProgram(run: RunOptions = {}): { program: Command; exitCod
     .option("--root <dir>", "Folder under src/ to write to (also -rt)")
     .option("--feature <name>", "Write into src/features/<name>/ (a feature made with make:feature)")
     .option("--base-path", "Use @Controller without a path prefix")
+    .option("--public", "With -m: public routes even when the app has authentication (no @Authorized)")
+    .option("--owner <column>", "With -m: column holding the owning user (default: a foreign key to users, or user_id)")
+    .option("--no-owner", "With -m: don't limit each user to their own rows")
     .action(async (name: string, o) => {
       await review(o, () => makeController(name, { cwd: cwd(), ...o }));
     });
