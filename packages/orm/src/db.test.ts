@@ -209,6 +209,38 @@ describe("DB.table reads", () => {
     });
   });
 
+  // GHSA-gjxw-p4wx-853m: page requests come straight from query strings.
+  it("caps the page size a request can ask for", async () => {
+    await DB.table("members").insert(Array.from({ length: 150 }, (_, i) => ({ name: `m${i}` })));
+    const page = await DB.table("members").orderBy("id").paginate({ perPage: 1_000_000 });
+    expect(page.data).toHaveLength(100);
+    expect(page.meta).toMatchObject({ perPage: 100, total: 154, lastPage: 2 });
+  });
+
+  it("answers an absurd page number with an empty page instead of a database error", async () => {
+    for (const page of [1e308, "1e308", Number.MAX_VALUE] as any[]) {
+      const result = await DB.table("members").orderBy("id").paginate({ page, perPage: 10 });
+      expect(result.data).toEqual([]);
+      expect(Number.isSafeInteger(result.meta.page)).toBe(true);
+    }
+    // Not a finite number at all: the first page.
+    const junk = await DB.table("members").orderBy("id").paginate({ page: Infinity as any, perPage: 10 });
+    expect(junk.meta.page).toBe(1);
+  });
+
+  it("caps a model query's page and cursor page size too", async () => {
+    class Member extends Model {
+      static readonly table = "members";
+      declare id: number;
+      declare name: string;
+    }
+    await DB.table("members").insert(Array.from({ length: 150 }, (_, i) => ({ name: `m${i}` })));
+    expect((await Member.query().orderBy("id").paginate({ perPage: 1_000_000 })).data).toHaveLength(100);
+    expect((await Member.query().orderBy("id").simplePaginate({ perPage: 1_000_000 })).data).toHaveLength(100);
+    expect((await Member.query().cursorPaginate({ perPage: 1_000_000 })).data).toHaveLength(100);
+    await expect(Member.query().orderBy("id").paginate({ page: 1e308 as any })).resolves.toMatchObject({ data: [] });
+  });
+
   it("leaves the original query alone when cloned", async () => {
     const base = DB.table("members").where("team_id", 1);
     const older = base.clone().where("age", ">", 30);
