@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.10.1](https://github.com/meghjs/megh/compare/v0.10.0...v0.10.1) (2026-12-18)
+
+### Bug Fixes
+
+* **ai:** keep a tool call on its own route ([6520b38](https://github.com/meghjs/megh/commit/6520b38d2a8b8b6ea4bccd922a463965297685a1))
+
+
 # [0.10.0](https://github.com/meghjs/megh/compare/v0.10.0-next.3...v0.10.0) (2026-12-14)
 
 **Note:** Version bump only for package @meghjs/ai

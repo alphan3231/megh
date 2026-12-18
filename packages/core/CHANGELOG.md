@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.10.1](https://github.com/meghjs/megh/compare/v0.10.0...v0.10.1) (2026-12-18)
+
+### Bug Fixes
+
+- **core:** cap page size and clamp page in paginate() ([03e41a4](https://github.com/meghjs/megh/commit/03e41a4515c129696b8be687e03442e897d8bf16))
+- **core:** limit the in-memory cache to 10000 entries (LRU) ([7aabb8d](https://github.com/meghjs/megh/commit/7aabb8d6579c5a7d9162dd0d8cdc55704939f40d))
+
 # [0.10.0](https://github.com/meghjs/megh/compare/v0.10.0-next.3...v0.10.0) (2026-12-14)
 
 - feat(core)!: rename registerFastifyPlugin to useFastifyPlugin, accept an array ([0044e8e](https://github.com/meghjs/megh/commit/0044e8e3acf74b952fc8a4ff4090f169cff7961b))

@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.10.1](https://github.com/meghjs/megh/compare/v0.10.0...v0.10.1) (2026-12-18)
+
+### Bug Fixes
+
+* **cli:** protect generated resource controllers ([0d4fb76](https://github.com/meghjs/megh/commit/0d4fb76df2e005038600dd36b6ca0e1705a7d679))
+* **cli:** rate-limit the login and register routes sc:auth generates ([bbc9a5d](https://github.com/meghjs/megh/commit/bbc9a5da7a740c38ab1ace4df2bee8ae092df229))
+
+
 # [0.10.0](https://github.com/meghjs/megh/compare/v0.10.0-next.3...v0.10.0) (2026-12-14)
 
 * feat(core)!: rename registerFastifyPlugin to useFastifyPlugin, accept an array ([0044e8e](https://github.com/meghjs/megh/commit/0044e8e3acf74b952fc8a4ff4090f169cff7961b))
