@@ -1,6 +1,6 @@
 ---
 title: Upgrading to 0.10
-description: "What changes in Megh 0.10.0: the ORM moves to its own package, @meghjs/orm; the Redis, RabbitMQ and BullMQ clients become optional installs; fail-closed authorize(), middleware after authentication, @Public() precedence; Kafka transport, ESM apps, multi-handler authentication."
+description: "What changes in Megh 0.10.1 and 0.10.0: 0.10.1 closes security gaps (mass assignment, page size, cache size, generated controllers and login routes, AI tool paths); 0.10.0 moves the ORM to its own package, @meghjs/orm; the Redis, RabbitMQ and BullMQ clients become optional installs; fail-closed authorize(), middleware after authentication, @Public() precedence; Kafka transport, ESM apps, multi-handler authentication."
 ---
 
 # Upgrading to 0.10
@@ -8,11 +8,11 @@ description: "What changes in Megh 0.10.0: the ORM moves to its own package, @me
 The `@meghjs` packages share one version number. Upgrade them together:
 
 ```sh
-npm i @meghjs/core@~0.10.0
-npm i @meghjs/orm@~0.10.0    # if you use the ORM: new in 0.10
-npm i -D @meghjs/cli@~0.10.0
-npm i @meghjs/ai@~0.10.0     # if you use @meghjs/ai
-npm i @meghjs/oauth@~0.10.0  # if you use social sign-in: new in 0.10
+npm i @meghjs/core@~0.10.1
+npm i @meghjs/orm@~0.10.1    # if you use the ORM: new in 0.10
+npm i -D @meghjs/cli@~0.10.1
+npm i @meghjs/ai@~0.10.1     # if you use @meghjs/ai
+npm i @meghjs/oauth@~0.10.1  # if you use social sign-in: new in 0.10
 ```
 
 0.10.0 has breaking changes. Read this page before upgrading, or let
@@ -20,6 +20,14 @@ npm i @meghjs/oauth@~0.10.0  # if you use social sign-in: new in 0.10
 
 Upgrading from 0.8? See [Upgrading to 0.9](/getting-started/upgrading-0.9)
 first.
+
+Already on 0.10.0? 0.10.1 is a security release: it closes gaps where a
+client could set columns it shouldn't, ask for huge pages, fill the memory
+cache, call generated routes without signing in, guess passwords without
+limit, or steer an AI tool call to another route. It has no breaking API
+changes, but a few defaults are now stricter. Read
+[Fixed in 0.10.1](#fixed-in-0-10-1); each item says how to tell whether it
+affects you.
 
 ::: tip Upgrade with one command
 Commit your work, then run:
@@ -54,7 +62,7 @@ imports any ORM name (`Model`, `Table`, `Column`, `DB`, `Schema`,
 1. Install it, at the same version as core:
 
    ```sh
-   npm i @meghjs/orm@~0.10.0
+   npm i @meghjs/orm@~0.10.1
    ```
 
 2. Import the ORM from `@meghjs/orm`. Everything else stays in core:
@@ -253,3 +261,101 @@ app.useFastifyPlugin([etag, helmet]);
   `415 Unsupported Media Type` unless the app also called
   `useMethodOverride()`. Apps with `useSession()` now parse it. A parser you
   register yourself, such as `@fastify/formbody`, still takes precedence.
+
+## Fixed in 0.10.1
+
+### `fill()` and `create()` respect `fillable` / `guarded`
+
+`Model.fill()` and `Model.create()` assigned every key they were given, so
+`post.fill(req.body)` let a client set any column: the primary key, an owner
+such as `user_id`, timestamps or `deleted_at`.
+
+Models can now declare `static fillable` (only these columns come from
+input) or `static guarded` (every column except these). Keys they don't
+allow are dropped without an error. `fill()` also always drops the primary
+key, the timestamps and `deletedAt`. Use `forceFill()` and `forceCreate()`
+for values your own code sets. See
+[Mass assignment](/advanced/orm/models#mass-assignment).
+
+**Affects you if** your code calls `fill()` to set the primary key, a
+timestamp or `deletedAt`: those keys are now dropped. Use `forceFill()`
+instead. Models without `fillable` or `guarded` behave as before otherwise.
+Add one to every model that takes a request body.
+
+### `paginate()` caps the page size at 100
+
+`perPage` and `page` usually come from the query string, so
+`?perPage=1000000` loaded a whole table and `?page=1e308` was a database
+error. Every `paginate()`, `simplePaginate()` and `cursorPaginate()`, on
+models, repositories and collections, now caps `perPage` at 100, treats
+junk values as the default, and keeps `page` to a safe integer.
+
+**Affects you if** a client or your code asks for more than 100 rows per
+page. Raise the cap once at startup:
+
+```ts
+import { setPaginationLimits } from '@meghjs/core';
+
+setPaginationLimits({ maxPerPage: 500 });
+```
+
+To read a whole table, use `chunk()` or `lazy()`, which aren't capped. See
+[Page size limit](/advanced/orm/queries#page-size-limit).
+
+### The memory cache keeps at most 10000 entries
+
+The memory cache had no size limit, so a cached route keyed on user input
+could grow until the process ran out of memory. It now drops the least
+recently used entry past 10000 entries. Invalidating a tag also clears its
+keys from their other tags, and overwriting a key replaces its tags.
+
+**Affects you if** you rely on more than 10000 entries staying in the memory
+cache. Raise the limit, or turn it off with `Infinity`:
+
+```ts
+app.useCache({ provider: 'memory', maxEntries: 50_000 });
+```
+
+See [Caching](/advanced/caching).
+
+### Generated resource controllers are protected
+
+`megh make:resource` (and `make:controller` / `make:service` with `-m`)
+generated controllers with no authentication, and put an owner column such
+as `user_id` in their DTOs. Anyone could list, create, re-own and delete
+every user's rows.
+
+Now, when `src/app.ts` sets up authentication, the controller gets
+`@Authorized()`, and a model with an owner column is limited to the signed-in
+user's rows. Without authentication the routes stay public, and the command
+says so. New options: `--public`, `--owner <column>` and `--no-owner`. See
+[Who can call it](/cli/generators#who-can-call-it).
+
+**Affects you if** you generated resources with 0.10.0 or earlier. They
+don't change by themselves: add `@Authorized()` by hand, or run
+`npx megh make:resource <name> --force` again once authentication is set up.
+
+### `sc:auth` rate-limits login and register
+
+The auth controller `megh sc:auth` generates had no rate limit on
+`POST /auth/login` or `POST /auth/register`, so a client could guess
+passwords without limit. Login now allows 5 attempts per client a minute,
+and register 5 per 15 minutes. See
+[`sc:auth`](/cli/scaffold/auth).
+
+**Affects you if** you scaffolded auth with 0.10.0 or earlier: add
+`@RateLimit(...)` to those routes yourself, as the generated controller now
+does. Behind a proxy, set `trustProxy`, or every client shares one limit. A
+test suite that signs in more than 5 times a minute gets a 429: sign in once
+in `beforeAll` and reuse the token.
+
+### AI tool calls stay on their own route
+
+`@meghjs/ai` put path arguments into the route's URL with
+`encodeURIComponent`, which leaves `.` and `..` unchanged. A tool call with
+`id: ".."` on `/users/:id/profile` reached `/users/profile`, so a
+prompt-injected model could call routes that aren't tools, skipping the tool
+allowlist and `confirm: true`. The target route's own auth still ran. Path
+arguments of `.` or `..` are now refused with an error the model sees.
+
+**Affects you if** you use `@meghjs/ai`. Nothing to change: upgrade.
