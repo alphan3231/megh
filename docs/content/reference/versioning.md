@@ -9,7 +9,7 @@ Megh follows [semantic versioning](https://semver.org): `MAJOR.MINOR.PATCH`.
 
 ## One version for every package
 
-Every `@meghjs` package (`core`, `cli`, `mcp` and `ai`) is released together
+Every `@meghjs` package (`core`, `cli`, `mcp`, `ai`, `orm` and `oauth`) is released together
 and always has the same version number, even when only one of them changed.
 Use matching versions:
 
@@ -33,12 +33,11 @@ Megh is in `0.x`. Until 1.0:
 | Patch (`0.6.0` → `0.6.1`) | Bug fixes and new features. No breaking changes |
 
 New features ship in patch releases, so a minor release before 1.0 means
-something can break: read its upgrade guide first. 0.7.0 is the last minor
-before 1.0; see [Upgrading to 0.7](/getting-started/upgrading-0.7).
+something can break: read the relevant guide under *Upgrade Guides* first.
 
-Pin an exact version or use a tilde range (`~0.10.0`) so `npm install` never
-picks up a new minor on its own. A caret range (`^0.10.0`) on a `0.x` version
-already behaves like a tilde range.
+To stay on the 0.10 release line, pin an exact version or use `~0.10.0` or
+`^0.10.0`. Both ranges allow patches but not 0.11. The CLI scaffold uses the
+caret form.
 
 Fixes go into the latest release only.
 
